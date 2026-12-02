@@ -49,11 +49,12 @@ Run `pnpm build` before `pnpm start`.
 - Ask the user when a material ambiguity in requirements, data relationships, or permission boundaries could change the implementation. For minor choices that do not block the work, use a reasonable default and state the assumption.
 - Keep code simple and clear. Avoid unrelated refactoring and duplicated logic.
 - After making changes, run checks relevant to the change and report their results and any unverified areas.
+- Apply the [`unslop` skill](.agents/skills/unslop/SKILL.md) to every user-facing reply before sending it. Preserve technical meaning, code identifiers, fixed terminology, and Chinese text when applying its English writing rules.
 - Do not commit or push Git changes without authorization.
 
 
 ## Agent Guardrails
 
-Before starting a project task, read `PROJECT_RULES.md`. For development, refactoring, bug-fixing, or code-review work, follow `docs/agent-guardrails-workflow.md` together with any applicable existing Trellis skills. Run `pnpm lint` and `pnpm typecheck` after code changes. The CI workflow runs both checks on pushes and pull requests once committed. The Codex Stop hook is registered locally but requires Codex hook trust before it runs. The CI job is not a required branch check until repository branch protection is configured.
+Before starting a project task, read `PROJECT_RULES.md`. For development, refactoring, bug-fixing, or code-review work, follow `docs/agent-guardrails-workflow.md` together with any applicable existing Trellis skills. After completing development, run `pnpm lint` and `pnpm typecheck`, and invoke the [`no-comments` skill](.agents/skills/no-comments/SKILL.md) on the changed files or diff as part of the same verification pass. The CI workflow runs both checks on pushes and pull requests once committed. The Codex Stop hook is registered locally but requires Codex hook trust before it runs. The CI job is not a required branch check until repository branch protection is configured.
 
 Do not add a newly discovered issue as a project-wide rule or automated lint rule without human confirmation. First report the issue, proposed rule, scope, and suggested automated check. After human approval, update `PROJECT_RULES.md` and the applicable lint, guard, or test configuration in the same change.

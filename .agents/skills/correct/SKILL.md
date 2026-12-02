@@ -1,0 +1,32 @@
+---
+name: correct
+description: "Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct."
+disable-model-invocation: true
+---
+
+# Correct
+
+The operator keeps correcting agents in this repo for the same mistakes. Change the repo so the next agent can't make them.
+
+Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Design the repo so a change that looks right from one file is right for the whole repo.
+
+## Find the mistake classes
+
+First, read recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+
+## Fix each class at the highest level that works
+
+1. **Eliminate it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete old ways and dead code an agent would copy.
+2. **Enforce it with types so the bad state can't be written.** If bad code still compiles, add a lint or CI check whose error names the file, type, or function to use instead. If the pattern is already common, fail only when a change adds more.
+3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
+4. **Write docs or agent rules last, only for judgment calls.** Nothing fails when an agent skips them.
+
+## Fix and prove
+
+Then fix the most frequent classes now. Prove each new check fails on a real past mistake and passes after the fix. Run the check locally and add it to CI when applicable. Do not commit or push without user authorization. Exceptions need a reason, an expiry date, and human approval; avoid adding explanatory comments unless the project rules allow them.
+
+## Keep the rule table
+
+When a correction suggests a project-wide rule, report the issue, proposed rule, scope, and automated check for human confirmation. After approval, update `PROJECT_RULES.md` and the applicable enforcement in the same change, then document which check enforces the rule. If a rule already exists but lacks enforcement, propose the missing check before changing the configuration.
+
+**Reply:** each class with its evidence, the level you picked, and why a higher level didn't work.
