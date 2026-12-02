@@ -16,6 +16,7 @@ process.env.DB_PATH = path.join(directory, "test.db");
 process.env.DEEPSEEK_API_KEY = "";
 process.env.OPENAI_API_KEY = "";
 let token = null;
+let workspaceToken = null;
 let locale = "en";
 let checks = 0;
 const originalLoad = Module._load;
@@ -28,14 +29,15 @@ Module._load = function (id, parent, isMain) {
   if (id.endsWith(".css")) return {};
   if (id === "next/cache") return { revalidatePath() {} };
   if (id === "next/headers") return { cookies: async () => ({
-    get: name => name === "traceflow_locale" ? { value: locale } : token ? { value: token } : undefined,
-    set(name, value) { if (name === "traceflow_locale") locale = value; else token = value; },
-    delete(name) { if (name !== "traceflow_locale") token = null; },
+    get: name => name === "traceflow_locale" ? { value: locale } : name === "traceflow_workspace" ? (workspaceToken ? { value: workspaceToken } : undefined) : token ? { value: token } : undefined,
+    set(name, value) { if (name === "traceflow_locale") locale = value; else if (name === "traceflow_workspace") workspaceToken = value; else token = value; },
+    delete(name) { if (name === "traceflow_workspace") workspaceToken = null; else if (name !== "traceflow_locale") token = null; },
   }) };
   if (id === "next/navigation") return {
     redirect(target) { throw new Navigation(target); },
     notFound() { throw new Navigation("NOT_FOUND"); },
     usePathname() { return "/dashboard"; },
+    useRouter() { return { push() {}, refresh() {} }; },
   };
   return originalLoad.call(this, id, parent, isMain);
 };
@@ -69,6 +71,7 @@ function form(values) {
 async function as(role) {
   const user = db.get("SELECT id,email,name,role FROM users WHERE role=? AND active=1 ORDER BY id LIMIT 1", role);
   token = await session.signSession({ ...user, sub: String(user.id) });
+  await require("../src/lib/auth.ts").getCurrentUser();
   return user;
 }
 
@@ -83,6 +86,8 @@ async function action(fn, values, outcome = "saved") {
   if (outcome === "saved" || outcome === "error") {
     check(result.searchParams.has(outcome), `${fn.name}: expected ${outcome}, received ${target}`);
   } else check(target.startsWith(outcome), `${fn.name}: expected redirect to ${outcome}, received ${target}`);
+  // A redirect starts a new Next request, which rehydrates the async cookie context.
+  await require("../src/lib/auth.ts").getCurrentUser();
   return result;
 }
 
@@ -229,11 +234,11 @@ async function main() {
     ["tests"], ["tests/[id]", { id: "3" }], ["regression"],
     ["regression/new"], ["regression/new", {}, { change: String(change.id) }],
     ["regression/[id]", { id: "1" }], ["regression/[id]", { id: "2" }],
-    ["regression/[id]", { id: String(plan.id) }], ["docs"], ["docs", {}, { category: "toString" }],
+    ["regression/[id]", { id: String(plan.id) }], ["docs"], ["docs", {}, { category: "toString" }], ["docs/sources"], ["docs/sources/new"],
     ["docs/[slug]", { slug: docValues.slug }], ["docs/new"],
     ["docs/[slug]/edit", { slug: docValues.slug }], ["ask"], ["admin/users"], ["admin/audit"],
   ];
-  const interfaceHeadings = { dashboard: "Project overview", requirements: "Requirements", tasks: "Tasks", code: "Code modules", changes: "Change center", tests: "Test cases", regression: "Regression plans", "regression/new": "Create regression plan", docs: "Knowledge documents", "docs/new": "New document", ask: "Knowledge Q&A", "admin/users": "User management", "admin/audit": "Audit log" };
+  const interfaceHeadings = { dashboard: "Project overview", requirements: "Requirements", tasks: "Tasks", code: "Code modules", changes: "Change center", tests: "Test cases", regression: "Regression plans", "regression/new": "Create regression plan", docs: "Sources and knowledge", "docs/sources": "Sources and knowledge", "docs/sources/new": "Import source", "docs/new": "New document", "admin/users": "User management", "admin/audit": "Audit log" };
   const { createTranslator } = require("../src/lib/i18n/index.ts");
   const dictionaries = ["common", "pm", "tech", "test", "kb"].map(name => Object.values(require(`../src/lib/i18n/messages/${name}.ts`))[0]);
   const catalog = Object.assign({}, ...dictionaries);
@@ -265,7 +270,7 @@ async function main() {
     }
     for (const match of html.matchAll(/href="(\/[^"]*)"/g)) {
       const pathname = new URL(match[1].replaceAll("&amp;", "&"), "http://local.test").pathname;
-      const knownRoute = /^(?:\/|\/login|\/dashboard|\/requirements(?:\/\d+)?|\/tasks(?:\/\d+)?|\/code(?:\/\d+)?|\/changes(?:\/\d+)?|\/tests(?:\/\d+)?|\/regression(?:\/(?:\d+|new))?|\/docs(?:\/[a-z0-9-]+(?:\/edit)?)?|\/ask|\/admin\/(?:users|audit)|\/api\/docs\/[a-z0-9-]+\/export)$/;
+      const knownRoute = /^(?:\/|\/login|\/dashboard|\/requirements(?:\/\d+)?|\/tasks(?:\/\d+)?|\/code(?:\/\d+)?|\/changes(?:\/\d+)?|\/tests(?:\/\d+)?|\/regression(?:\/(?:\d+|new))?|\/docs(?:\/[a-z0-9-]+(?:\/edit)?|\/sources(?:\/(?:new|knowledge|\d+))?)?|\/ask|\/admin\/(?:users|audit)|\/api\/docs\/[a-z0-9-]+\/export)$/;
       check(knownRoute.test(pathname), `${route} links to an implemented route: ${pathname}`);
     }
    }
@@ -276,7 +281,8 @@ async function main() {
    check(documentHtml.includes(`lang="${locale}"`), `Root document declares ${locale}`);
    const sidebar = require("../src/components/layout/sidebar.tsx").Sidebar;
    const viewer = { id: 1, name: "Demo user", role: "admin", title: "Business title", avatar_color: "indigo" };
-   const sidebarHtml = renderToStaticMarkup(React.createElement(I18nProvider, { locale }, React.createElement(sidebar, { viewer })));
+   const sampleProject = require("../src/lib/queries/common.ts").getProject();
+   const sidebarHtml = renderToStaticMarkup(React.createElement(I18nProvider, { locale }, React.createElement(sidebar, { viewer, project: sampleProject, workspaces: [sampleProject] })));
    check(sidebarHtml.includes("TraceFlow") && sidebarHtml.includes(t("Development Lifecycle Traceability Platform")), `${locale} sidebar uses the new brand`);
    check(!sidebarHtml.includes("星云项目管理"), "Sidebar has no obsolete product name");
    check(sidebarHtml.includes("星云电商交易平台"), "The sample business project keeps its original name");
@@ -309,6 +315,59 @@ async function main() {
   checks++;
   check(db.all("PRAGMA foreign_key_check").length === 0, "Workflow preserves foreign keys");
   check(db.get("SELECT COUNT(*) AS n FROM audit_logs").n > 30, "Workflow writes audit records");
+  await as("admin");
+  const workspaceActions = require("../src/app/(app)/workspace/actions.ts");
+  await action(workspaceActions.createWorkspaceAction, { key: "NEWSPACE", name: "New workspace" }, "/dashboard");
+  const duplicateWorkspace = await action(workspaceActions.createWorkspaceAction, { key: "NEWSPACE", name: "Duplicate" }, "/dashboard");
+  check(duplicateWorkspace.searchParams.get("error") === "Workspace key already exists.", "Duplicate workspace key returns a visible validation error");
+  const workspace = require("../src/lib/queries/common.ts").getProject();
+  check(workspace.key === "NEWSPACE", "Creation selects the new workspace");
+  check(require("../src/lib/queries/requirements.ts").listRequirements().length === 0, "New workspace has no SHOP requirements");
+  check(require("../src/lib/queries/tasks.ts").listTasks().length === 0, "New workspace has no SHOP tasks");
+  check(require("../src/lib/queries/code.ts").listCodeModules().length === 0, "New workspace has no SHOP modules");
+  check(require("../src/lib/queries/changes.ts").listChanges().length === 0, "New workspace has no SHOP changes");
+  check(require("../src/lib/queries/regression.ts").listRegressionPlans().length === 0, "New workspace has no SHOP regression plans");
+  check(require("../src/lib/queries/docs.ts").listDocuments().length === 0, "New workspace has no SHOP documents");
+  check(require("../src/lib/retrieval.ts").retrieveKnowledge("订单超时").length === 0, "Knowledge retrieval excludes SHOP records");
+  check(require("../src/lib/queries/requirements.ts").getRequirementDetail(1) === null, "Direct SHOP requirement URL is hidden");
+  check(require("../src/lib/queries/dashboard.ts").getDashboardData().requirement.total === 0, "Dashboard is scoped to the new workspace");
+  await action(requirements.createRequirementAction, { title: "New workspace requirement", priority: "P2" });
+  const newRequirement = db.get("SELECT * FROM requirements ORDER BY id DESC LIMIT 1");
+  check(newRequirement.project_id === workspace.id && newRequirement.key !== req.key, "New requirement belongs to active workspace with a distinct key");
+  check(require("../src/lib/queries/requirements.ts").listRequirements().length === 1, "New workspace sees its own requirement");
+  await action(tasks.createTaskAction, { title: "New workspace task", dimension: "pm", requirement_id: newRequirement.id, estimate_days: 1 });
+  check(db.get("SELECT project_id FROM tasks ORDER BY id DESC LIMIT 1").project_id === workspace.id, "Task creation uses selected workspace");
+  await action(modules.saveModuleAction, { name: "New module", path: "src/new.ts", language: "TypeScript", layer: "backend", risk: "low", loc: 10 });
+  check(db.get("SELECT project_id FROM code_modules ORDER BY id DESC LIMIT 1").project_id === workspace.id, "Module creation uses selected workspace");
+  await action(testCases.saveTestCaseAction, { title: "New workspace case", type: "functional", priority: "P2", status: "active", steps_md: "Run.", expected_md: "Pass." });
+  const newCase = db.get("SELECT * FROM test_cases ORDER BY id DESC LIMIT 1");
+  check(newCase.project_id === workspace.id, "Test case creation uses selected workspace");
+  await action(changes.createChangeAction, { title: "New workspace change", requirement_id: newRequirement.id, description_md: "Change behavior.", reason: "Review new scope", change_type: "func_change", risk_level: "low", affected_files: 1, added_lines: 3, removed_lines: 0 });
+  check(db.get("SELECT project_id FROM change_requests ORDER BY id DESC LIMIT 1").project_id === workspace.id, "Change creation uses selected workspace");
+  await action(regression.createPlanAction, { title: "New workspace regression", case_ids: [newCase.id] });
+  check(db.get("SELECT project_id FROM regression_plans ORDER BY id DESC LIMIT 1").project_id === workspace.id, "Regression creation uses selected workspace");
+  await action(docs.saveDocumentAction, { title: "New workspace document", slug: "new-workspace-document", category: "knowledge", status: "published", content_md: "# New workspace" });
+  check(db.get("SELECT project_id FROM documents ORDER BY id DESC LIMIT 1").project_id === workspace.id, "Document creation uses selected workspace");
+  await action(docs.saveDocumentAction, { title: "Same slug in another workspace", slug: docValues.slug, category: "knowledge", status: "published", content_md: "# Independent document" });
+  check(require("../src/lib/queries/docs.ts").getDocumentBySlug(docValues.slug).project_id === workspace.id, "Document slugs are independent per workspace");
+  await action(requirements.linkCodeModuleAction, { requirement_id: newRequirement.id, code_module_id: 1 }, "error");
+  check(!db.get("SELECT id FROM requirement_code_links WHERE requirement_id=? AND code_module_id=1", newRequirement.id), "Cross-workspace trace link is rejected");
+  assert.throws(() => db.run("UPDATE requirements SET title=? WHERE id=1", "Cross-workspace update"), /workspace boundary/);
+  checks++;
+  await as("test");
+  await assert.rejects(() => workspaceActions.switchWorkspaceAction(form({ project_id: workspace.id })), /Workspace access denied/);
+  checks++;
+  check(require("../src/lib/queries/common.ts").getProject().key === "SHOP", "A non-member cannot select another workspace");
+  await as("admin");
+  await action(workspaceActions.switchWorkspaceAction, { project_id: 1 }, "/dashboard");
+  check(require("../src/lib/queries/common.ts").getProject().key === "SHOP", "Switching restores SHOP");
+  db.closeDb();
+  const legacyConnection = new (require("better-sqlite3"))(process.env.DB_PATH);
+  legacyConnection.exec("DROP TABLE workspace_members; PRAGMA user_version = 0");
+  globalThis.__pocWorkflowDb = legacyConnection;
+  const migrated = db.getDb();
+  check(migrated.prepare("SELECT COUNT(*) AS n FROM workspace_members").get().n >= 6, "Held pre-migration connection is reopened and membership is backfilled");
+  check(migrated.pragma("user_version", { simple: true }) === 6, "Workspace, source and agent schema version is recorded");
   console.log(`PASS: ${checks} checks against a disposable SQLite database.`);
 }
 

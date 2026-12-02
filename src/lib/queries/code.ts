@@ -14,10 +14,10 @@ export function listCodeModules(q = "", layer = "", risk = ""): CodeModuleWithMe
 }
 
 export function getCodeDetail(id: number) {
-  const module = get<CodeModuleWithMeta>(`${MODULE_SELECT} WHERE m.id=?`, id);
-  if (!module) return null;
+  const codeModule = get<CodeModuleWithMeta>(`${MODULE_SELECT} WHERE m.id=?`, id);
+  if (!codeModule) return null;
   return {
-    module,
+    module: codeModule,
     requirements: all<Requirement>(`SELECT r.* FROM requirements r JOIN requirement_code_links l
       ON l.requirement_id=r.id WHERE l.code_module_id=? ORDER BY r.key`, id),
     tests: all<TestCase>(`SELECT t.* FROM test_cases t JOIN test_case_code_links l

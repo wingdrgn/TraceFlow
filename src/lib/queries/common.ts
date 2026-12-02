@@ -1,9 +1,10 @@
 import { all } from "@/lib/db/client";
 import type { Project, PublicUser } from "@/lib/types";
+import { currentWorkspaceId } from "@/lib/workspace";
 
-/** 当前演示项目（单项目 PoC） */
+/** Current selected Workspace; project remains the stored entity name. */
 export function getProject(): Project {
-  const project = all<Project>("SELECT * FROM projects ORDER BY id LIMIT 1")[0];
+  const project = all<Project>("SELECT * FROM projects WHERE id=?", currentWorkspaceId())[0];
   if (!project) throw new Error("项目数据尚未初始化，请运行 pnpm db:seed");
   return project;
 }

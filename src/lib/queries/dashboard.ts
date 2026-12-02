@@ -1,4 +1,5 @@
 import { all, get } from "@/lib/db/client";
+import { getProject } from "@/lib/queries/common";
 import type {
   AuditLog,
   ChangeRequestWithMeta,
@@ -81,7 +82,7 @@ export interface DashboardData {
 const num = (value: unknown): number => Number(value ?? 0);
 
 export function getDashboardData(): DashboardData {
-  const project = all<Project>("SELECT * FROM projects ORDER BY id LIMIT 1")[0];
+  const project = getProject();
 
   const milestones = all<Milestone>("SELECT * FROM milestones ORDER BY target_date ASC");
 

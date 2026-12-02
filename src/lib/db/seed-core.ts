@@ -1,3 +1,4 @@
+import { hashSync } from "bcryptjs";
 import type { DB } from "./db-types";
 import { dateAt, insertRow, isoAt } from "./seed-utils";
 
@@ -14,10 +15,10 @@ export function seedCore(db: DB): void {
 
 function seedUsers(db: DB): void {
   const passwordHashes: Record<string, string> = {
-    admin: hashFor("admin123"),
-    pm: hashFor("pm123"),
-    tech: hashFor("tech123"),
-    test: hashFor("test123"),
+    admin: hashSync("admin123", 10),
+    pm: hashSync("pm123", 10),
+    tech: hashSync("tech123", 10),
+    test: hashSync("test123", 10),
   };
 
   const users: Record<string, string | number>[] = [
@@ -79,12 +80,6 @@ function seedUsers(db: DB): void {
       last_login_at: isoAt(-Math.max(0, index - 1), 9, 0),
     });
   });
-}
-
-function hashFor(password: string): string {
-  // 延迟 require，避免 seed 模块在 edge 场景被静态分析时引入 bcrypt
-  const bcrypt = require("bcryptjs") as typeof import("bcryptjs");
-  return bcrypt.hashSync(password, 10);
 }
 
 function seedProjectAndMilestones(db: DB): void {

@@ -5,7 +5,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
 import { requireUser, assertPermission } from "@/lib/auth";
 import { requiredText, optionalText, optionalId, redirectWithError, redirectWithSuccess } from "@/lib/actions";
-import { get, run, tx } from "@/lib/db/client";
+import { get, getDb, run, tx } from "@/lib/db/client";
 import { getProject } from "@/lib/queries/common";
 import { logAudit } from "@/lib/audit";
 import { CODE_LAYER_META, RISK_META } from "@/lib/constants";
@@ -46,7 +46,7 @@ export async function saveModuleAction(form: FormData): Promise<void> {
         logAudit(user, "updated", "code_module", id, `Updated module ${name}`);
         return id;
       }
-      const next = Number(get<{ n: number }>("SELECT COALESCE(MAX(id),0)+1 AS n FROM code_modules")?.n ?? 1);
+      const next = Number((getDb().prepare("SELECT COALESCE(MAX(id),0)+1 AS n FROM code_modules").get() as { n: number }).n);
       const key = `MOD-${String(next).padStart(3, "0")}`;
       const created = run(`INSERT INTO code_modules (project_id,key,name,path,language,layer,risk,owner_id,loc,description_md,created_at,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, getProject().id, key, name, path, language, layer, risk, owner, loc, optionalText(form.get("description_md")), now, now).lastInsertRowid;

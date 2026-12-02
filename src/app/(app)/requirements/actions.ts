@@ -4,7 +4,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { assertPermission } from "@/lib/auth";
-import { get, run, tx } from "@/lib/db/client";
+import { get, getDb, run, tx } from "@/lib/db/client";
 import { logAudit } from "@/lib/audit";
 import {
   numeric,
@@ -38,10 +38,9 @@ function isRequirementStatus(value: string): value is RequirementStatus {
 /** 生成下一个业务编号，例如 REQ-010 */
 function nextRequirementKey(): string {
   const prefix = "REQ";
-  const row = get<{ key: string }>(
+  const row = getDb().prepare(
     `SELECT key FROM requirements WHERE key LIKE ? ORDER BY CAST(substr(key, ${prefix.length + 2}) AS INTEGER) DESC LIMIT 1`,
-    `${prefix}-%`,
-  );
+  ).get(`${prefix}-%`) as { key: string } | undefined;
   const current = row ? Number(row.key.slice(prefix.length + 1)) : 0;
   const next = Number.isFinite(current) ? current + 1 : 1;
   return `${prefix}-${String(next).padStart(3, "0")}`;

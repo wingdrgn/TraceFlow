@@ -1,5 +1,6 @@
 
 import { getI18n } from "@/lib/i18n/server";
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -58,6 +59,7 @@ export default async function DashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { t, locale } = await getI18n();
+  await requireUser();
   const data = getDashboardData();
   const params = await searchParams;
   const denied = typeof params.denied === "string" ? params.denied : undefined;
@@ -110,7 +112,7 @@ export default async function DashboardPage({
         }
       />
 
-      <ActionBanner error={denied} />
+      <ActionBanner error={typeof params.error === "string" ? params.error : denied} />
 
       {/* 核心指标 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

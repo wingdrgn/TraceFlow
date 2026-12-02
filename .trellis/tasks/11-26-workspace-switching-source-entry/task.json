@@ -1,0 +1,28 @@
+{
+  "id": "workspace-switching-source-entry",
+  "name": "workspace-switching-source-entry",
+  "title": "Workspace 与资料底座",
+  "description": "Workspace 隔离、资料导入、版本化原件与确定性文本处理",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "Sandy",
+  "assignee": "Sandy",
+  "createdAt": "2026-11-26",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "dev",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "由 Workspace 切换、资料导入产品分析与实现、资料处理中的确定性部分合并；语义构建和问答见 langgraph-main-workflows。",
+  "meta": {
+    "mergedFrom": ["source-import-product-design", "source-import-mvp", "source-processing-persistence"]
+  }
+}

@@ -1,0 +1,4 @@
+{"file":".trellis/spec/index.md","reason":"Current behavior baseline"}
+{"file":".trellis/spec/engineering/verification.md","reason":"Required verification and evidence"}
+{"file":".trellis/spec/engineering/architecture.md","reason":"Cross-layer isolation review"}
+{"file":".trellis/spec/engineering/workspace-runtime.md","reason":"Workspace runtime contract"}

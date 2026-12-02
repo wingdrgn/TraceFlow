@@ -1,5 +1,5 @@
 /**
- * SQLite 数据库结构（node:sqlite）
+ * SQLite 数据库结构（better-sqlite3）
  *
  * 设计原则：
  * - 结构化实体与追溯关系进库；文档正文以 Markdown 文本存在 documents.content_md
@@ -31,6 +31,15 @@ CREATE TABLE IF NOT EXISTS projects (
   target_date TEXT,
   created_at  TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS workspace_members (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('manager','member')),
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_workspace_members_user ON workspace_members(user_id);
 
 CREATE TABLE IF NOT EXISTS milestones (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -251,7 +260,7 @@ CREATE TABLE IF NOT EXISTS documents (
   id                   INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id           INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   title                TEXT NOT NULL,
-  slug                 TEXT NOT NULL UNIQUE,
+  slug                 TEXT NOT NULL,
   category             TEXT NOT NULL DEFAULT 'knowledge'
                        CHECK (category IN ('pm','tech','test','knowledge')),
   content_md           TEXT NOT NULL DEFAULT '',
@@ -263,11 +272,217 @@ CREATE TABLE IF NOT EXISTS documents (
   related_requirement_id INTEGER REFERENCES requirements(id) ON DELETE SET NULL,
   related_code_module_id INTEGER REFERENCES code_modules(id) ON DELETE SET NULL,
   created_at           TEXT NOT NULL,
-  updated_at           TEXT NOT NULL
+  updated_at           TEXT NOT NULL,
+  UNIQUE(project_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS sources (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id         INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name               TEXT NOT NULL,
+  kind               TEXT NOT NULL CHECK (kind IN ('file','folder')),
+  current_version_id INTEGER,
+  created_by         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL,
+  UNIQUE(id, project_id)
+);
+
+CREATE TABLE IF NOT EXISTS source_versions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id    INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  source_id     INTEGER NOT NULL,
+  number        INTEGER NOT NULL,
+  manifest_hash TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK (status IN ('processing','ready','failed')),
+  file_count    INTEGER NOT NULL DEFAULT 0,
+  total_bytes   INTEGER NOT NULL DEFAULT 0,
+  error         TEXT NOT NULL DEFAULT '',
+  created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TEXT NOT NULL,
+  published_at  TEXT,
+  current_processing_run_id INTEGER,
+  UNIQUE(source_id, number),
+  UNIQUE(id, project_id),
+  FOREIGN KEY (source_id, project_id) REFERENCES sources(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS source_files (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id    INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  version_id    INTEGER NOT NULL,
+  relative_path TEXT NOT NULL,
+  storage_key   TEXT NOT NULL,
+  sha256        TEXT NOT NULL,
+  size_bytes    INTEGER NOT NULL,
+  content_text  TEXT,
+  parse_status  TEXT NOT NULL CHECK (parse_status IN ('ready','unsupported','failed')),
+  parse_error   TEXT NOT NULL DEFAULT '',
+  UNIQUE(version_id, relative_path),
+  FOREIGN KEY (version_id, project_id) REFERENCES source_versions(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS source_processing_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  source_version_id INTEGER NOT NULL,
+  processor_version TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('processing','ready','failed')),
+  total_files INTEGER NOT NULL DEFAULT 0,
+  parsed_files INTEGER NOT NULL DEFAULT 0,
+  unsupported_files INTEGER NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  finished_at TEXT,
+  UNIQUE(id, project_id),
+  FOREIGN KEY (source_version_id, project_id) REFERENCES source_versions(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS source_chunks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  processing_run_id INTEGER NOT NULL,
+  source_version_id INTEGER NOT NULL,
+  source_file_id INTEGER NOT NULL,
+  ordinal INTEGER NOT NULL,
+  start_offset INTEGER NOT NULL,
+  end_offset INTEGER NOT NULL,
+  start_line INTEGER NOT NULL,
+  end_line INTEGER NOT NULL,
+  content_text TEXT NOT NULL,
+  content_sha256 TEXT NOT NULL,
+  UNIQUE(id, project_id),
+  UNIQUE(processing_run_id, source_file_id, ordinal),
+  FOREIGN KEY (processing_run_id, project_id) REFERENCES source_processing_runs(id, project_id) ON DELETE CASCADE,
+  FOREIGN KEY (source_version_id, project_id) REFERENCES source_versions(id, project_id) ON DELETE CASCADE,
+  FOREIGN KEY (source_file_id, project_id) REFERENCES source_files(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  goal TEXT NOT NULL,
+  input_file_ids TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('running','completed','failed')),
+  error TEXT NOT NULL DEFAULT '',
+  steps_json TEXT NOT NULL DEFAULT '[]',
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  finished_at TEXT,
+  source_version_id INTEGER,
+  processing_run_id INTEGER,
+  processed_chunks INTEGER NOT NULL DEFAULT 0,
+  total_chunks INTEGER NOT NULL DEFAULT 0,
+  review_state TEXT NOT NULL DEFAULT 'none' CHECK (review_state IN ('none','awaiting','published')),
+  UNIQUE(id, project_id)
+);
+
+CREATE TABLE IF NOT EXISTS agent_run_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  run_id INTEGER NOT NULL,
+  stage TEXT NOT NULL,
+  source_chunk_id INTEGER,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (run_id, project_id) REFERENCES agent_runs(id, project_id) ON DELETE CASCADE,
+  FOREIGN KEY (source_chunk_id, project_id) REFERENCES source_chunks(id, project_id)
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_facts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  run_id INTEGER NOT NULL,
+  fact TEXT NOT NULL,
+  source_file_id INTEGER NOT NULL,
+  source_version_id INTEGER NOT NULL,
+  line_number INTEGER NOT NULL,
+  quote TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('published','rejected')),
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (run_id, project_id) REFERENCES agent_runs(id, project_id),
+  FOREIGN KEY (source_file_id, project_id) REFERENCES source_files(id, project_id),
+  FOREIGN KEY (source_version_id, project_id) REFERENCES source_versions(id, project_id)
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_candidates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  run_id INTEGER NOT NULL,
+  source_chunk_id INTEGER NOT NULL,
+  candidate_index INTEGER NOT NULL,
+  fact TEXT NOT NULL,
+  quote TEXT NOT NULL,
+  line_number INTEGER NOT NULL,
+  source_file_id INTEGER NOT NULL,
+  source_version_id INTEGER NOT NULL,
+  verification TEXT NOT NULL CHECK (verification IN ('supported','rejected')),
+  review TEXT NOT NULL DEFAULT 'pending' CHECK (review IN ('pending','approved','rejected')),
+  reason TEXT NOT NULL DEFAULT '',
+  published_fact_id INTEGER,
+  created_at TEXT NOT NULL,
+  UNIQUE(run_id,source_chunk_id,candidate_index),
+  FOREIGN KEY (run_id,project_id) REFERENCES agent_runs(id,project_id) ON DELETE CASCADE,
+  FOREIGN KEY (source_chunk_id,project_id) REFERENCES source_chunks(id,project_id),
+  FOREIGN KEY (source_file_id,project_id) REFERENCES source_files(id,project_id),
+  FOREIGN KEY (source_version_id,project_id) REFERENCES source_versions(id,project_id)
+);
+
+CREATE TABLE IF NOT EXISTS workflow_node_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  workflow TEXT NOT NULL CHECK (workflow IN ('source','ask')),
+  run_id INTEGER NOT NULL,
+  node TEXT NOT NULL,
+  input_scope_json TEXT NOT NULL DEFAULT '{}',
+  model_output TEXT NOT NULL DEFAULT '',
+  tool_result_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ask_threads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(id, project_id)
+);
+
+CREATE TABLE IF NOT EXISTS ask_turns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  thread_id INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','composing','completed','failed')),
+  answer TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL DEFAULT '',
+  model TEXT,
+  citations_json TEXT NOT NULL DEFAULT '[]',
+  context_json TEXT NOT NULL DEFAULT '[]',
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  finished_at TEXT,
+  UNIQUE(id, project_id),
+  FOREIGN KEY (thread_id, project_id) REFERENCES ask_threads(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS ask_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  turn_id INTEGER NOT NULL,
+  stage TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (turn_id, project_id) REFERENCES ask_turns(id, project_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id  INTEGER REFERENCES projects(id) ON DELETE SET NULL,
   user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
   action      TEXT NOT NULL,
   entity_type TEXT NOT NULL,
@@ -294,5 +509,19 @@ CREATE INDEX IF NOT EXISTS idx_plan_cases_plan ON regression_plan_cases(plan_id)
 CREATE INDEX IF NOT EXISTS idx_runs_plan ON test_runs(plan_id);
 CREATE INDEX IF NOT EXISTS idx_runs_case ON test_runs(test_case_id);
 CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category);
+CREATE INDEX IF NOT EXISTS idx_sources_project ON sources(project_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_source_versions_source ON source_versions(source_id, number);
+CREATE INDEX IF NOT EXISTS idx_source_files_version ON source_files(version_id, relative_path);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_source_files_id_project ON source_files(id, project_id);
+CREATE INDEX IF NOT EXISTS idx_source_chunks_run ON source_chunks(processing_run_id, id);
+CREATE INDEX IF NOT EXISTS idx_processing_runs_version ON source_processing_runs(source_version_id, id);
+CREATE INDEX IF NOT EXISTS idx_agent_runs_project ON agent_runs(project_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_agent_events_run ON agent_run_events(run_id, id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_facts_project ON knowledge_facts(project_id, status);
+CREATE INDEX IF NOT EXISTS idx_knowledge_candidates_run ON knowledge_candidates(run_id,id);
+CREATE INDEX IF NOT EXISTS idx_workflow_node_events_run ON workflow_node_events(workflow,run_id,id);
+CREATE INDEX IF NOT EXISTS idx_ask_threads_owner ON ask_threads(project_id, user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_ask_turns_thread ON ask_turns(thread_id, id);
+CREATE INDEX IF NOT EXISTS idx_ask_events_turn ON ask_events(turn_id, id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at);
 `;

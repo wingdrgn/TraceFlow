@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Menu, Plus, Sparkles, X } from "lucide-react";
 import { NAV_SECTIONS } from "@/lib/nav";
 import type { Viewer } from "@/lib/viewer";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,6 +11,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n/provider";
 import { PRODUCT_NAME } from "@/lib/i18n";
+import type { Project } from "@/lib/types";
+import { createWorkspaceAction, switchWorkspaceAction } from "@/app/(app)/workspace/actions";
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -73,18 +75,39 @@ function BrandMark() {
   );
 }
 
-function ProjectChip() {
+function ProjectChip({ project, workspaces }: { project: Project; workspaces: Project[] }) {
   const { t } = useI18n();
   return (
-    <div className="mx-3 mt-3 rounded-lg border border-border bg-card/70 px-2.5 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-medium text-muted-foreground">SHOP</span>
-        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 dark:text-emerald-300">
-          {t("In progress")}
-        </span>
+    <details className="group relative mx-3 mt-3">
+      <summary className="list-none cursor-pointer rounded-lg border border-border bg-card/70 px-2.5 py-2 hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-medium text-muted-foreground">{project.key}</span>
+          <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-600 dark:text-emerald-300">{t("In progress")}</span><ChevronDown className="size-3 transition-transform group-open:rotate-180" /></span>
+        </div>
+        <div className="mt-0.5 truncate text-xs font-medium text-foreground">{project.name}</div>
+      </summary>
+      <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-border bg-card p-2 shadow-xl">
+        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Workspaces")}</p>
+        <div className="max-h-52 overflow-y-auto">
+          {workspaces.map((item) => <form key={item.id} action={switchWorkspaceAction}>
+            <input type="hidden" name="project_id" value={item.id} />
+            <button type="submit" className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-muted">
+              <span className="min-w-0 flex-1 truncate"><span className="mr-2 font-mono text-muted-foreground">{item.key}</span>{item.name}</span>
+              {item.id === project.id && <Check className="size-3.5 text-primary" />}
+            </button>
+          </form>)}
+        </div>
+        <details className="border-t border-border pt-1">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-2 py-2 text-xs text-primary hover:bg-muted [&::-webkit-details-marker]:hidden"><Plus className="size-3.5" />{t("Create workspace")}</summary>
+          <form action={createWorkspaceAction} className="space-y-2 p-2">
+            <input name="key" required maxLength={20} placeholder={t("Workspace key")} aria-label={t("Workspace key")} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
+            <input name="name" required maxLength={100} placeholder={t("Workspace name")} aria-label={t("Workspace name")} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
+            <textarea name="description" maxLength={1000} placeholder={t("Description optional")} aria-label={t("Description optional")} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
+            <button type="submit" className="w-full rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground">{t("Create workspace")}</button>
+          </form>
+        </details>
       </div>
-      <div className="mt-0.5 truncate text-xs font-medium text-foreground">星云电商交易平台</div>
-    </div>
+    </details>
   );
 }
 
@@ -113,14 +136,14 @@ function ViewerFooter({ viewer }: { viewer: Viewer }) {
 }
 
 /** 桌面端固定侧边栏 */
-export function Sidebar({ viewer }: { viewer: Viewer }) {
+export function Sidebar({ viewer, project, workspaces }: { viewer: Viewer; project: Project; workspaces: Project[] }) {
   const pathname = usePathname();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-border bg-sidebar lg:flex">
       <div className="border-b border-border px-4 py-4">
         <BrandMark />
       </div>
-      <ProjectChip />
+      <ProjectChip project={project} workspaces={workspaces} />
       <NavLinks pathname={pathname} role={viewer.role} />
       <ViewerFooter viewer={viewer} />
     </aside>
@@ -128,7 +151,7 @@ export function Sidebar({ viewer }: { viewer: Viewer }) {
 }
 
 /** 移动端抽屉导航 */
-export function MobileNav({ viewer }: { viewer: Viewer }) {
+export function MobileNav({ viewer, project, workspaces }: { viewer: Viewer; project: Project; workspaces: Project[] }) {
   const { t } = useI18n();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -157,7 +180,7 @@ export function MobileNav({ viewer }: { viewer: Viewer }) {
                 <X className="size-4" />
               </button>
             </div>
-            <ProjectChip />
+            <ProjectChip project={project} workspaces={workspaces} />
             <NavLinks pathname={pathname} role={viewer.role} onNavigate={() => setOpen(false)} />
             <ViewerFooter viewer={viewer} />
           </aside>

@@ -1,0 +1,6 @@
+{"file":".trellis/spec/index.md","reason":"Project specification map"}
+{"file":".trellis/spec/product/capabilities.md","reason":"Current single-project behavior and capability baseline"}
+{"file":".trellis/spec/engineering/architecture.md","reason":"Data, action, and access boundaries"}
+{"file":".trellis/spec/frontend/index.md","reason":"Sidebar and localization conventions"}
+{"file":".trellis/spec/engineering/workspace-runtime.md","reason":"Workspace request context and storage boundaries"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace import and isolation across UI, API and storage"}

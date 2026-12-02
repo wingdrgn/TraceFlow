@@ -1,4 +1,4 @@
-import { all, get } from "@/lib/db/client";
+import { all, get, getDb } from "@/lib/db/client";
 import type {
   ChangeStatus,
   ChangeType,
@@ -259,7 +259,7 @@ export function getChangeOption(id: number): ChangeOption | undefined {
 
 /** 生成下一个计划编号：RP-004 */
 export function nextPlanKey(): string {
-  const rows = all<{ key: string }>("SELECT key FROM regression_plans");
+  const rows = getDb().prepare("SELECT key FROM regression_plans").all() as { key: string }[];
   let max = 0;
   for (const row of rows) {
     const numeric = Number.parseInt(row.key.replace(/[^0-9]/g, ""), 10);

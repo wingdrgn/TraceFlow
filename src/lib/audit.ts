@@ -1,5 +1,6 @@
 import { run } from "@/lib/db/client";
 import type { User } from "@/lib/types";
+import { currentWorkspaceId } from "@/lib/workspace";
 
 export type AuditAction =
   | "login"
@@ -24,7 +25,8 @@ export function logAudit(
 ): void {
   try {
     run(
-      "INSERT INTO audit_logs (user_id, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO audit_logs (project_id, user_id, action, entity_type, entity_id, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      currentWorkspaceId(),
       user?.id ?? null,
       action,
       entityType,

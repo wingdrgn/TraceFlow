@@ -58,7 +58,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Knowledge base",
     items: [
-      { href: "/docs", label: "Knowledge documents", icon: BookOpen, description: "Requirements, designs and test strategies" },
+      { href: "/docs", label: "Sources and knowledge", icon: BookOpen, description: "Imported sources and knowledge documents" },
       { href: "/ask", label: "Knowledge Q&A", icon: Sparkles, description: "Answers based on project knowledge" },
     ],
   },

@@ -5,10 +5,13 @@ import { getDb, get } from "@/lib/db/client";
 import { can, PERMISSION_DENIED_MESSAGE, type Permission } from "@/lib/rbac";
 import { SESSION_COOKIE, SESSION_MAX_AGE, signSession, verifySession } from "@/lib/session";
 import type { User } from "@/lib/types";
+import { ensureWorkspaceRequestContext, listWorkspaces, setWorkspaceRequestContext, setWorkspaceSelection } from "@/lib/workspace";
 
 /** 从会话 cookie 加载当前用户（含 active 校验） */
 export async function getCurrentUser(): Promise<User | null> {
+  ensureWorkspaceRequestContext();
   const store = await cookies();
+  setWorkspaceRequestContext(store);
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = await verifySession(token);
@@ -40,6 +43,7 @@ export function assertPermission(user: User | null, permission: Permission): Use
 }
 
 export async function establishSession(user: User): Promise<void> {
+  ensureWorkspaceRequestContext();
   const token = await signSession({
     sub: String(user.id),
     email: user.email,
@@ -54,11 +58,16 @@ export async function establishSession(user: User): Promise<void> {
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });
+  setWorkspaceRequestContext(store);
+  const firstWorkspace = listWorkspaces(user.id)[0];
+  if (firstWorkspace) await setWorkspaceSelection(user.id, firstWorkspace.id);
 }
 
 export async function destroySession(): Promise<void> {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
+  store.delete("traceflow_workspace");
+  setWorkspaceRequestContext(store);
 }
 
 export interface CredentialResult {

@@ -5,7 +5,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
 import { requireUser, assertPermission } from "@/lib/auth";
 import { requiredText, optionalText, optionalId, redirectWithError, redirectWithSuccess } from "@/lib/actions";
-import { all, get, run, tx } from "@/lib/db/client";
+import { all, get, getDb, run, tx } from "@/lib/db/client";
 import { getProject } from "@/lib/queries/common";
 import { getChangeDetail } from "@/lib/queries/changes";
 import { logAudit } from "@/lib/audit";
@@ -90,7 +90,7 @@ export async function createChangeAction(form: FormData): Promise<void> {
     const now = new Date().toISOString();
     id = tx(() => {
       if (!requirementId || !get<Requirement>("SELECT * FROM requirements WHERE id=? AND project_id=? AND status!='deprecated'", requirementId, projectId)) throw new Error("Select an active project requirement.");
-      const next = Number(get<{ n: number }>("SELECT COALESCE(MAX(id),0)+1 AS n FROM change_requests")?.n ?? 1);
+      const next = Number((getDb().prepare("SELECT COALESCE(MAX(id),0)+1 AS n FROM change_requests").get() as { n: number }).n);
       const key = `CR-${String(next).padStart(3, "0")}`;
       const created = run(`INSERT INTO change_requests (project_id,requirement_id,key,title,description_md,reason,change_type,risk_level,affected_files,added_lines,removed_lines,created_by,created_at,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, projectId, requirementId, key, title, description, reason, type, risk, files, added, removed, user.id, now, now).lastInsertRowid;

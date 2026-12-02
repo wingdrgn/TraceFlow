@@ -1,4 +1,4 @@
-import { all, get } from "@/lib/db/client";
+import { all, get, getDb } from "@/lib/db/client";
 import type {
   CodeLayer,
   Priority,
@@ -238,7 +238,7 @@ export function listCaseRuns(testCaseId: number): TestCaseRunRow[] {
 
 /** 生成下一个用例编号：TC-021 */
 export function nextTestCaseKey(): string {
-  const rows = all<{ key: string }>("SELECT key FROM test_cases");
+  const rows = getDb().prepare("SELECT key FROM test_cases").all() as { key: string }[];
   let max = 0;
   for (const row of rows) {
     const numeric = Number.parseInt(row.key.replace(/[^0-9]/g, ""), 10);
