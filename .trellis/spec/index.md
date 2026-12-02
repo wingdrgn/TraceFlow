@@ -6,7 +6,9 @@ These files describe current behavior and engineering contracts. Task PRDs descr
 | --- | --- |
 | Product capabilities and lifecycle | [Product baseline](./product/capabilities.md) |
 | Layers, data, and security | [Architecture](./engineering/architecture.md) |
-| Approved target Agent platform | [Agent Architecture, Harness, and Environment](../../docs/agent-platform-architecture.zh-CN.md) |
+| Target project module boundaries | [Project module architecture](../../docs/project-module-architecture.md) |
+| Product Agent asset and registration contract | [Agent development contracts](../../docs/agent-development-contracts.md) |
+| Target Agent SDK and later infrastructure | [Agent Architecture, Harness, and Environment](../../docs/agent-platform-architecture.md) |
 | Check commands and evidence | [Verification](./engineering/verification.md) |
 | Pages, components, localization | [Frontend](./frontend/index.md) |
 

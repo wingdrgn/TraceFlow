@@ -1,6 +1,6 @@
 # Technical Foundation & Storage Design
 
-> 本文记录资料导入阶段的存储选型。Agent-first 目标架构已在 [Agent 平台目标架构](./agent-platform-architecture.zh-CN.md) 中定稿为 PostgreSQL、独立 Worker 与共享对象存储；下文“按条件迁移 PostgreSQL”的判断只适用于此前单机资料导入阶段，不代表新的 Agent 平台目标。
+> 本文记录资料导入阶段的存储选型。Agent-first 目标架构已在 [Agent 平台目标架构](./agent-platform-architecture.md) 中定稿为 PostgreSQL、独立 Worker 与共享对象存储；下文“按条件迁移 PostgreSQL”的判断只适用于此前单机资料导入阶段，不代表新的 Agent 平台目标。
 
 > 状态：前期技术基线（2026-11-30）。本文记录当前代码事实与后续架构建议，不代表已实现或已批准的功能。本次没有修改应用代码、数据库或依赖。
 

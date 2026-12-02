@@ -1,8 +1,8 @@
 # Engineering contracts
 
-## Target Agent design
+## Target module and Agent design
 
-[Agent 平台目标架构](../../../docs/agent-platform-architecture.zh-CN.md) is the approved design for future Agent Architecture, Harness, Environment, directory boundaries, dependencies, and migration gates. The implementation contracts below describe the current SQLite PoC. PostgreSQL, the independent Worker, pg-boss, and the target directories have not been implemented. Keep current behavior and target design distinct when changing an Agent path.
+[Project module architecture](../../../docs/project-module-architecture.md) defines the complete Web/API, business, Agent, and platform boundaries. `src/modules`, `src/agent`, and `src/platform` exist as scaffolding; current runtime code has not been migrated. [Agent development contracts](../../../docs/agent-development-contracts.md) defines role/configuration/Skill/Tool/registry conventions. [Agent platform target](../../../docs/agent-platform-architecture.md) selects the OpenAI Agents SDK for future role Agents and retains LangGraph for explicit workflows; the SDK is not installed. PostgreSQL, the independent Worker, pg-boss, and object storage remain later infrastructure plans. The implementation contracts below describe the current SQLite PoC. Keep current behavior and target design distinct when changing an Agent path.
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |

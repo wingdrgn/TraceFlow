@@ -1,6 +1,6 @@
 # TraceFlow
 
-Agent 平台的目标技术架构、目录设计和依赖清单见 [Agent 平台目标架构](docs/agent-platform-architecture.zh-CN.md)。该设计尚未实施；以下运行说明仍描述当前 SQLite PoC。
+项目级目标目录见 [模块架构](docs/project-module-architecture.md)，新增角色的字段与注册约定见 [Agent 开发契约](docs/agent-development-contracts.md)，SDK 与未来基础设施见 [Agent 平台目标架构](docs/agent-platform-architecture.md)。`src/modules`、`src/agent`、`src/platform` 目前只有目录骨架；以下运行说明仍描述当前 SQLite PoC。
 
 > Development Lifecycle Traceability Platform · 研发全链路追溯平台（PoC）
 
@@ -190,7 +190,7 @@ pnpm build && pnpm start
 | **认证：JWT（jose）+ httpOnly Cookie + bcryptjs** | 轻量、无外部服务；Middleware 做路由保护，页面/Action 做二次权限校验 |
 | **AI：DeepSeek / OpenAI 兼容** | 统一 `src/lib/llm.ts`，环境变量配置，**无 Key 自动降级**，保证演示与开发不依赖外部服务 |
 
-### 目录结构
+### 当前运行代码目录
 
 ```
 TraceFlow/
@@ -222,9 +222,13 @@ TraceFlow/
 │       ├── impact.ts / effort.ts            # 影响分析、Effort 规则引擎
 │       ├── regression.ts / retrieval.ts     # 回归推荐、知识检索
 │       ├── llm.ts                           # LLM 客户端（含降级）
+│       ├── agent/                           # 现有 Source 知识 LangGraph 流程与 checkpoint
+│       ├── ask-conversation.ts              # 现有问答 LangGraph 流程
 │       └── queries/                         # 各页面查询
 └── DEVELOPMENT.md              # 并行开发契约（数据表、组件、约定）
 ```
+
+新建的 `src/modules/`、`src/agent/`、`src/platform/` 是未来迁移的模块位置，不代表上表中的运行代码已经搬入。各目录职责和当前文件映射以 [模块架构](docs/project-module-architecture.md) 为准。
 
 ### 数据模型（核心关系）
 

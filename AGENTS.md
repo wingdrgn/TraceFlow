@@ -17,15 +17,17 @@ Use `package.json` and the current code as the source of truth:
 - TypeScript: `5.9.3`
 - Tailwind CSS: `4.3.4`
 - SQLite: accessed through `better-sqlite3` `12.4.1`
-- LangChain / LangGraph.js: Agent workflows
+- `@langchain/core` / LangGraph.js: current Agent workflows
 - Zod: data validation
 - ESLint: `9.x` with `eslint-config-next` `15.5.10`
 
-## Target Agent Architecture
+## Target Project and Agent Architecture
 
-The approved target design is recorded in [`docs/agent-platform-architecture.zh-CN.md`](docs/agent-platform-architecture.zh-CN.md). It defines Agent Architecture, Agent Harness, Agent Environment, module boundaries, interfaces, and the planned PostgreSQL, independent Worker, pg-boss, and shared object storage stack. This is a design contract for future work, not a description of implemented code or installed dependencies. Keep the current technology list above aligned with `package.json` until migration occurs.
+The complete target module layout is in [`docs/project-module-architecture.md`](docs/project-module-architecture.md). Existing `src/app` and `src/components` remain the Web/API entry; new `src/modules`, `src/agent`, and `src/platform` directories are scaffolding. Current implementation remains primarily under `src/lib`. The [Agent platform design](docs/agent-platform-architecture.md) describes the target SDK and later infrastructure stages; it is not a claim that new packages, Worker, PostgreSQL, or queue are installed.
 
-When implementing Agent work, preserve the target ownership boundaries: domain services own Task transitions and business records; LangGraph owns only graph working state; the queue owns delivery attempts. Use an explicit execution context in workers and route all tool calls through server-side authorization and audit. Follow the staged migration and verification gates in the target design.
+For new product Agents, follow [`docs/agent-development-contracts.md`](docs/agent-development-contracts.md). Keep Agent definitions, runtime configurations, shared Skills, shared Tools, and versioned registration separate. Definitions set maximum capabilities; configurations select subsets and cannot relax permissions or approvals. Product Skills under `src/agent/skills` are separate from developer-assistant instructions under `.agents/skills`. A Skill never grants Tool or Workspace permissions.
+
+`@openai/agents` is the target primary SDK for new roles, with Tool Calling, Agent-as-Tool, and handoff; it is not installed yet. Ordinary SDK Agents do not natively discover repository `SKILL.md` files, so do not claim that capability without a verified adapter. Existing LangGraph workflows continue to run and remain the choice for explicit complex flows. Domain modules own Task, Source, and other business facts; `agent/runtime` owns outward Agent Run state; SDK RunState and LangGraph checkpoints own only execution state; a future queue owns delivery attempts. Every Tool and Agent transfer must use a trusted execution context and server-side Workspace authorization and audit.
 
 ## Common Commands
 
