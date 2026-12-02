@@ -5,6 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { getSource, getSourceVersion, listSourceFiles, listSourceVersions } from "@/lib/source-import";
 import { getCurrentProcessing } from "@/lib/source-processing";
+import { getCurrentSourceBuild, listKnowledgeCandidates, listSourceBuildEvents, listSourceKnowledgeFacts } from "@/lib/agent/source-knowledge";
+import { isLlmConfigured } from "@/lib/llm";
+import { SourceKnowledgeBuild } from "@/components/features/kb/source-knowledge-build";
 import { formatDateTime } from "@/lib/utils";
 import { PageHeader, SectionCard, Alert, ActionBanner, readActionMessages, buttonStyles } from "@/components/ui";
 import { reprocessSourceAction } from "../actions";
@@ -28,6 +31,10 @@ export default async function SourcePage({ params, searchParams }: { params: Pro
   const shownLines = previewLines.slice(0, 4000);
   const versionQuery = version ? `version=${version.id}` : "";
   const processing = version ? getCurrentProcessing(version.id) : undefined;
+  const knowledgeRun = version?.id === source.current_version_id ? getCurrentSourceBuild(source.id) : undefined;
+  const knowledgeEvents = knowledgeRun ? listSourceBuildEvents(knowledgeRun.id) : [];
+  const knowledgeFacts = knowledgeRun ? listSourceKnowledgeFacts(knowledgeRun.id) : [];
+  const knowledgeCandidates = knowledgeRun ? listKnowledgeCandidates(knowledgeRun.id) : [];
 
   return <div className="space-y-5">
     <PageHeader title={source.name} description={`${t(source.kind === "folder" ? "Folder snapshot" : "File source")} · ${version ? `v${version.number}` : t("No ready version")}`} actions={<>
@@ -55,7 +62,8 @@ export default async function SourcePage({ params, searchParams }: { params: Pro
         </SectionCard>}
       </div>
       <div className="space-y-4">
-        {version && <SectionCard title={t("Processing")}><p className="text-xs text-muted-foreground">{processing ? `${processing.chunk_count} ${t("chunks")} · ${processing.parsed_files}/${processing.total_files} ${t("files")}` : t("No ready version")}</p></SectionCard>}
+        {version && <SectionCard title={t("Source processing and Agent knowledge")}><SourceKnowledgeBuild sourceId={source.id} processing={processing ?? null} initialRun={knowledgeRun ?? null} initialEvents={knowledgeEvents} initialCandidates={knowledgeCandidates} canBuild={version.id === source.current_version_id && can(user, "doc.write") && can(user, "ai.ask")} modelConfigured={isLlmConfigured()} /></SectionCard>}
+        {knowledgeRun && <SectionCard title={t("Knowledge facts")} description={`${knowledgeFacts.filter(item => item.status === "published").length} ${t("shown facts")}`}><div className="max-h-72 space-y-2 overflow-auto text-xs">{knowledgeFacts.map(item => <div key={item.id} className="rounded-md border border-border p-2"><strong>{item.fact}</strong><p className="text-muted-foreground">{t(item.status === "rejected" ? "Rejected" : knowledgeRun.status === "completed" ? "Published" : "Verified; awaiting run completion")}{item.reason ? ` · ${item.reason}` : ""}</p><Link href={`/docs/sources/${source.id}?version=${item.source_version_id}&file=${item.source_file_id}#L${item.line_number}`} className="text-primary hover:underline">{item.relative_path} / L{item.line_number}: {item.quote}</Link></div>)}{!knowledgeFacts.length && <p className="text-muted-foreground">{t("No knowledge has been built yet.")}</p>}</div></SectionCard>}
         <SectionCard title={t("Version history")}><div className="space-y-2">{versions.map(item => <Link key={item.id} href={`/docs/sources/${source.id}?version=${item.id}`} className={`block rounded-md border px-3 py-2 text-xs hover:bg-muted ${item.id === version?.id ? "border-primary" : "border-border"}`}>
           <span className="font-medium">v{item.number}</span><span className="ml-2 text-muted-foreground">{t(item.status === "ready" ? "Ready" : item.status === "failed" ? "Failed" : "Processing")}</span>
           <span className="mt-1 block text-muted-foreground">{formatDateTime(item.created_at, locale)}</span>

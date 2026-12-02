@@ -182,7 +182,7 @@ function countOccurrences(haystack: string, needle: string): number {
   return count;
 }
 
-interface Candidate extends KnowledgeHit {}
+type Candidate = KnowledgeHit;
 
 function createCandidates(terms: Term[]): Candidate[] {
   if (!terms.length) return [];

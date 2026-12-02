@@ -1,0 +1,5 @@
+{"file":".trellis/spec/index.md","reason":"Project specification map"}
+{"file":".trellis/spec/engineering/architecture.md","reason":"Agent, storage and access boundaries"}
+{"file":".trellis/spec/engineering/workspace-runtime.md","reason":"Workspace runtime and isolation"}
+{"file":".trellis/spec/frontend/index.md","reason":"Source and ask UI conventions"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace model, API, persistence and UI flow"}

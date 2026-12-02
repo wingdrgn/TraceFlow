@@ -1,0 +1,5 @@
+{"file":".trellis/spec/index.md","reason":"Project specification map"}
+{"file":".trellis/spec/engineering/verification.md","reason":"Verification and evidence requirements"}
+{"file":".trellis/spec/engineering/architecture.md","reason":"Data and permission boundaries"}
+{"file":".trellis/spec/engineering/workspace-runtime.md","reason":"Workspace isolation contract"}
+{"file":".trellis/spec/frontend/index.md","reason":"UI and localization review"}

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* The Q&A workspace fills the content area beneath the shared top bar. */
+main:has(> .ask-fullscreen) {
+  max-width: none;
+  padding: 0;
+}
+
 /* 亮/暗主题：通过 html.dark 切换（用户手动 + 系统偏好） */
 @custom-variant dark (&:where(.dark, .dark *));
 

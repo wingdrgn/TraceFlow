@@ -1,0 +1,121 @@
+/** Disposable verification of persisted, Workspace-scoped Q&A against saved source processing. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const Module = require("node:module");
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "traceflow-ask-"));
+process.env.DB_PATH = path.join(root, "app.db");
+process.env.TRACEFLOW_STORAGE_ROOT = path.join(root, "originals");
+process.env.DEEPSEEK_API_KEY = "";
+process.env.OPENAI_API_KEY = "";
+let sessionToken = null;
+let workspaceToken = null;
+const originalLoad = Module._load;
+Module._load = function(id, parent, isMain) {
+  if (id === "next/headers") return { cookies: async () => ({
+    get(name) { return name === "poc_workflow_session" ? (sessionToken ? { value: sessionToken } : undefined) : name === "traceflow_workspace" ? (workspaceToken ? { value: workspaceToken } : undefined) : undefined; },
+    set(name, value) { if (name === "traceflow_workspace") workspaceToken = value; else sessionToken = value; },
+  }) };
+  return originalLoad.call(this, id, parent, isMain);
+};
+require("tsx/cjs");
+const db = require("../src/lib/db/client.ts");
+const session = require("../src/lib/session.ts");
+const auth = require("../src/lib/auth.ts");
+const workspace = require("../src/lib/workspace.ts");
+const source = require("../src/lib/source-import.ts");
+const knowledge = require("../src/lib/agent/source-knowledge.ts");
+const ask = require("../src/lib/ask-conversation.ts");
+
+async function login(user) {
+  sessionToken = await session.signSession({ sub: String(user.id), email: user.email, name: user.name, role: user.role });
+  await auth.getCurrentUser();
+}
+
+async function main() {
+  db.getDb();
+  const user = db.get("SELECT * FROM users WHERE role='pm' AND active=1 LIMIT 1");
+  const other = db.get("SELECT * FROM users WHERE role='admin' AND active=1 LIMIT 1");
+  await login(user);
+  const imported = await source.importSource({ name: "Order guide", kind: "file", userId: user.id, files: [
+    { relativePath: "guide/order.md", bytes: Buffer.from("订单服务负责创建订单。\n创建订单前必须校验库存。") },
+  ] });
+  const turn = ask.startAskTurn("创建订单前必须校验什么？", user.id);
+  assert.equal(turn.status, "pending");
+  const searched = await ask.stepAskTurn(turn.id, user.id, "zh-CN");
+  assert.equal(searched.status, "composing");
+  assert.ok(searched.events.some(event => event.stage === "retrieved"));
+  const done = await ask.stepAskTurn(turn.id, user.id, "zh-CN");
+  assert.equal(done.status, "completed");
+  assert.equal(done.mode, "fallback");
+  assert.ok(done.citations.some(citation => citation.url.includes(`/docs/sources/${imported.sourceId}?version=${imported.versionId}`) && citation.url.endsWith("#L2")));
+  assert.match(done.answer, /库存/);
+  assert.equal(ask.getAskThread(turn.thread_id, user.id).turns[0].events.at(-1).stage, "completed");
+  const unfinishedBuild = knowledge.startSourceKnowledge(imported.sourceId, user.id, async () => "");
+  const file = source.listSourceFiles(imported.versionId)[0];
+  db.run("INSERT INTO knowledge_facts(project_id,run_id,fact,source_file_id,source_version_id,line_number,quote,status,created_at) VALUES (?,?,?,?,?,?,?,'published',?)",
+    db.get("SELECT project_id FROM sources WHERE id=?", imported.sourceId).project_id, unfinishedBuild.id, "月球审计必须经过三天", file.id, imported.versionId, 1, "订单服务负责创建订单。", new Date().toISOString());
+  const unbuiltQuestion = ask.startAskTurn("月球审计", user.id);
+  await ask.stepAskTurn(unbuiltQuestion.id, user.id, "zh-CN");
+  const unbuiltAnswer = await ask.stepAskTurn(unbuiltQuestion.id, user.id, "zh-CN");
+  assert.equal(unbuiltAnswer.citations.some(citation => citation.type === "source"), false, "Incomplete knowledge builds must not enter answers");
+  const followup = ask.startAskTurn("库存不足时呢？", user.id, turn.thread_id);
+  assert.equal(ask.getAskThread(turn.thread_id, user.id).turns.length, 2);
+  assert.equal(followup.thread_id, turn.thread_id);
+  const originalFetch = global.fetch;
+  let modelInput = "";
+  process.env.DEEPSEEK_API_KEY = "disposable-test-key";
+  process.env.DEEPSEEK_BASE_URL = "http://model.invalid";
+  global.fetch = async (_url, options) => {
+    modelInput = JSON.parse(options.body).messages.at(-1).content;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "创建订单前必须校验库存。[1]" } }], model: "mock-model" }), { status: 200 });
+  };
+  const modeled = await ask.stepAskTurn(followup.id, user.id, "zh-CN");
+  assert.equal(modeled.status, "composing");
+  const modeledAnswer = await ask.stepAskTurn(followup.id, user.id, "zh-CN");
+  assert.equal(modeledAnswer.mode, "llm");
+  assert.equal(modeledAnswer.model, "mock-model");
+  assert.match(modelInput, /Previous conversation:/);
+  assert.match(modelInput, /Current evidence:/);
+  global.fetch = originalFetch;
+  process.env.DEEPSEEK_API_KEY = "";
+  const staleTurn = ask.startAskTurn("创建订单前必须校验库存吗？", user.id);
+  assert.equal((await ask.stepAskTurn(staleTurn.id, user.id, "zh-CN")).status, "composing");
+  const revised = await source.importSource({ name: "Order guide", kind: "file", sourceId: imported.sourceId, userId: user.id, files: [
+    { relativePath: "guide/order.md", bytes: Buffer.from("订单服务改用风控校验。") },
+  ] });
+  assert.equal(revised.duplicate, false);
+  const refreshed = await ask.stepAskTurn(staleTurn.id, user.id, "zh-CN");
+  assert.equal(refreshed.status, "pending");
+  assert.ok(refreshed.events.some(event => event.stage === "refresh_evidence"));
+  await ask.stepAskTurn(staleTurn.id, user.id, "zh-CN");
+  const staleDone = await ask.stepAskTurn(staleTurn.id, user.id, "zh-CN");
+  assert.equal(staleDone.citations.some(citation => citation.type === "source" && citation.url.includes(`version=${imported.versionId}`)), false);
+  const afterRevision = ask.startAskTurn("创建订单前必须校验库存吗？", user.id);
+  await ask.stepAskTurn(afterRevision.id, user.id, "zh-CN");
+  const revisedAnswer = await ask.stepAskTurn(afterRevision.id, user.id, "zh-CN");
+  assert.equal(revisedAnswer.citations.some(citation => citation.type === "source" && citation.url.includes(`version=${imported.versionId}`)), false);
+  assert.ok(ask.getAskThread(turn.thread_id, user.id).turns[0].citations.some(citation => citation.url.includes(`version=${imported.versionId}`)), "Historical answers retain fixed citations");
+
+  await login(other);
+  assert.equal(ask.getAskThread(turn.thread_id, other.id), undefined);
+  assert.equal(ask.listAskThreads(other.id).length, 0);
+  assert.throws(() => ask.startAskTurn("Hi", other.id, turn.thread_id), /not found/i);
+  await assert.rejects(() => ask.stepAskTurn(turn.id, other.id, "zh-CN"), /not found/i);
+
+  await login(user);
+  const otherWorkspace = db.getDb().prepare("INSERT INTO projects(key,name,created_at) VALUES ('ASKOTHER','Other',?)").run(new Date().toISOString()).lastInsertRowid;
+  db.getDb().prepare("INSERT INTO workspace_members(project_id,user_id,role,created_at) VALUES (?,?,'manager',?)").run(otherWorkspace, user.id, new Date().toISOString());
+  await workspace.setWorkspaceSelection(user.id, Number(otherWorkspace));
+  await auth.getCurrentUser();
+  assert.equal(ask.getAskThread(turn.thread_id, user.id), undefined);
+  assert.equal(ask.listAskThreads(user.id).length, 0);
+  const isolated = ask.startAskTurn("创建订单前必须校验什么？", user.id);
+  await ask.stepAskTurn(isolated.id, user.id, "zh-CN");
+  const isolatedDone = await ask.stepAskTurn(isolated.id, user.id, "zh-CN");
+  assert.equal(isolatedDone.citations.some(citation => citation.type === "source"), false);
+  console.log("PASS: saved-source citation, real stages, follow-up history, owner and Workspace isolation.");
+}
+
+main().finally(() => { db.closeDb(); fs.rmSync(root, { recursive: true, force: true }); }).catch(error => { console.error(error); process.exitCode = 1; });

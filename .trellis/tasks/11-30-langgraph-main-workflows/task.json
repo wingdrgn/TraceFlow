@@ -1,0 +1,28 @@
+{
+  "id": "langgraph-main-workflows",
+  "name": "langgraph-main-workflows",
+  "title": "Agent 环境、知识构建与 Workspace 问答",
+  "description": "Agent 环境设计、LangGraph 知识构建、审核发布、运行详情与持久问答",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "Sandy",
+  "assignee": "Sandy",
+  "createdAt": "2026-11-30",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "dev",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "跟踪正式接入的全 Source 语义构建、审核发布与 Workspace 问答；旧两文件演示已移除。",
+  "meta": {
+    "mergedFrom": ["agent-environment-architecture", "first-agent-knowledge-chain", "langgraph-knowledge-loop", "source-processing-persistence", "workspace-knowledge-conversation"]
+  }
+}

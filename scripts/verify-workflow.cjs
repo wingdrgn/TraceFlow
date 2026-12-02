@@ -205,8 +205,12 @@ async function main() {
   const exported = await exportRoute.GET(new Request("http://local.test"), { params: Promise.resolve({ slug: docValues.slug }) });
   check(exported.status === 200 && (await exported.text()).includes("Updated workflow"), "Markdown export returns current content");
   const askRoute = require("../src/app/api/ask/route.ts");
+  const askStepRoute = require("../src/app/api/ask/turns/[id]/step/route.ts");
   const asked = await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭" }) }));
-  const answer = await asked.json();
+  const started = await asked.json();
+  const askParams = { params: Promise.resolve({ id: String(started.turn.id) }) };
+  await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), askParams);
+  const answer = (await (await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), askParams)).json()).turn;
   check(asked.status === 200 && answer.mode === "fallback" && answer.citations.length > 0, "Question answering works offline with citations");
   const invalidAsk = await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "" }) }));
   check(invalidAsk.status === 400, "Question validation rejects empty input");
@@ -262,7 +266,7 @@ async function main() {
     const page = require(`../src/app/(app)/${route}/page.tsx`).default;
     const element = await page({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) });
     const html = renderToStaticMarkup(React.createElement(I18nProvider, { locale }, element));
-    check(html.includes("<h1"), `${route} renders a page heading`);
+    check(route === "ask" ? html.includes("ask-fullscreen") && !html.includes("<h1") : html.includes("<h1"), `${route} renders its intended page structure`);
     check(!html.includes("undefined"), `${route} does not render undefined data`);
     if (interfaceHeadings[route]) {
       const heading = t(interfaceHeadings[route]).replaceAll("&", "&amp;");
@@ -291,8 +295,11 @@ async function main() {
    const loginHtml = renderToStaticMarkup(React.createElement(I18nProvider, { locale }, await loginPage({ searchParams: Promise.resolve({}) })));
    check(loginHtml.includes("TraceFlow") && loginHtml.includes('name="locale"'), `${locale} login shows the brand and language selector`);
    await as("admin");
-   const localeAnswer = await (await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭" }) }))).json();
-   check(localeAnswer.answer.includes(t("Local search mode")), `${locale} Q&A fallback uses the interface language`);
+   const localeAsk = await (await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭" }) }))).json();
+   const localeParams = { params: Promise.resolve({ id: String(localeAsk.turn.id) }) };
+   await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), localeParams);
+   const localeAnswer = (await (await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), localeParams)).json()).turn;
+   check(localeAnswer.answer.includes(locale === "zh-CN" ? "模型不可用" : "The model is unavailable"), `${locale} Q&A fallback uses the interface language`);
    const badDoc = await action(docs.saveDocumentAction, { ...docValues, original_slug: docValues.slug, version: 2, related_requirement_id: "invalid" }, "error");
    check(badDoc.searchParams.get("error") === t("Invalid requirement ID."), `${locale} validation feedback is localized`);
   }

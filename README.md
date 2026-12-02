@@ -11,6 +11,28 @@
 
 ## Implementation status (2026-11-05)
 
+### Workspace update (2026-11-26)
+
+The sidebar project card now opens a Workspace selector on desktop and mobile. Members can switch among Workspaces they can access or create a new empty Workspace. Existing SHOP data remains in SHOP; new Workspaces can use the existing requirement, task, module, change, test, regression, document, dashboard, and knowledge features with data isolated by Workspace. Member administration is separate follow-up work.
+
+### Local source import (2026-11-30)
+
+`/docs` keeps hand-authored knowledge documents and adds an **Imported sources** view at `/docs/sources`. Choose one local file or a folder in the browser, review relative paths and exclusions, and upload a snapshot. The import stores original bytes under `~/ctf/traceflowStorge` on the machine running Next.js and stores Source, version, file, hash, and parsed text records in `data/app.db`. `TRACEFLOW_STORAGE_ROOT` overrides the file root for isolated runs. A repeated identical snapshot is recognized; changed content creates a new version while older snapshots remain available. Supported UTF-8 text/code is searchable and shown with stable version/path/line references. Other formats, including PDF and DOCX, can be saved and downloaded but are not parsed yet.
+
+The first version limits a selection to 500 files, 10 MB per file, and 50 MB total. Parsing is limited to 2 MB of text per file. Import itself does not send text to a model. Clicking **Build knowledge** sends the selected source's saved chunks to the configured endpoint; asking a question can send the retrieved evidence and short conversation context to that endpoint. There is no Git import or automated source synchronization. Back up both `data/app.db` and the file root together to retain usable source versions.
+
+### Persistent source processing (2026-11-30)
+
+Import and reprocessing create a separate SQLite processing revision for every ready SourceVersion. All supported text/code files produce bounded `source_chunks` with exact text, file/version IDs, character offsets, line ranges and hashes. Originals remain in `~/ctf/traceflowStorge`; parsed text, processing coverage, candidates, published facts and run events live in `data/app.db`. Existing imported versions are indexed on database open; the current schema is v6. Unsupported files remain downloadable and are counted as original-only.
+
+From a current Source detail page, **Build knowledge from this source** explicitly starts LangGraph `read → extract → verify` processing over every saved chunk. Verified candidates wait for user review; selecting and publishing them resumes a checkpointed `await_confirmation → publish` graph. The UI displays progress, review choices, source citations and a run detail link showing actual node inputs and outputs. Failed steps resume without re-uploading or re-parsing. Closing the page pauses further steps until it is reopened. Only click Build knowledge for source text approved for the configured model endpoint.
+
+To use a real model, configure `DEEPSEEK_API_KEY` or `OPENAI_API_KEY` in a local `.env.local` file, then restart Next.js. Optional `DEEPSEEK_BASE_URL` or `OPENAI_BASE_URL` selects a compatible endpoint. The selected Source text is sent to that endpoint only after clicking **Build knowledge from this source**; the page warns about this before starting. There is no model key in the repository. Graph checkpoints are stored in `data/agent-checkpoints.db`, separately from business rows in `data/app.db`; back up both databases and the original file root together. A model cannot prove its own claims; inspect linked originals before relying on published facts.
+
+`/ask` has a full-height conversation view. LangGraph `retrieve → validate_evidence → compose → persist` searches current saved source chunks, user-published semantic facts and project records, then records actual node outputs, the answer and fixed-version citation links. Conversations persist per user and Workspace. Missing or failed model access uses a labeled local evidence response. The question path does not reopen or reparse original files; it uses keyword matching rather than vector search. See [Agent capability chains](docs/agent-capability-chains.zh-CN.md) for the exact nodes and limits.
+
+The existing database is upgraded in place: seeded users gain SHOP membership, audit records gain Workspace ownership, and document slugs become unique within a Workspace. The isolated workflow verifier exercises Workspace switching, creation, data isolation, and cross-Workspace rejection. On 2026-11-27, live Chrome verification confirmed the CTF empty dashboard, duplicate-key feedback, and switching back to SHOP. Mobile interaction and production build remain unverified.
+
 The product is named **TraceFlow**, with the Chinese descriptor
 **研发全链路追溯平台**. The sample business project, 星云电商交易平台,
 is demonstration data rather than the product name.
@@ -249,6 +271,8 @@ pnpm build        # 生产构建（含类型检查前的编译）
 pnpm start        # 生产模式启动（需先 build）
 pnpm typecheck    # TypeScript 类型检查
 pnpm exec node scripts/verify-workflow.cjs  # Isolated workflow verification
+pnpm exec node scripts/verify-source-import.cjs  # Isolated source import verification
+pnpm exec node scripts/verify-source-processing.cjs  # Integrated LangGraph knowledge verification
 pnpm db:seed      # 空库时灌入示例数据
 pnpm db:reset     # 重置数据库（删除 + 重新灌入）
 ```
@@ -257,15 +281,15 @@ pnpm db:reset     # 重置数据库（删除 + 重新灌入）
 
 ## 七、已验证范围与已知限制
 
-**Verified in this delivery:** TypeScript checking and isolated SQLite workflow verification, including server-page static rendering. HTTP routing, Server Action transport, browser interactions, live model responses and production build remain unverified. See the implementation status above for exact coverage.
+**Verified for source import:** TypeScript checking, isolated source import Route Handler and storage verification, isolated workflow verification, and read-only browser rendering of `/docs`, `/docs/sources`, and `/docs/sources/new`. Live browser upload, production build, and live model responses remain unverified.
 
 **已知限制（PoC 取舍）**：
-- 单项目、单实例；未做并发写冲突处理与数据分页级性能优化（示例数据量级下无影响）。
+- 单实例、多 Workspace；尚未接入成员管理、并发写冲突处理与数据分页级性能优化。资料导入目前限本机文件/文件夹快照和受支持的 UTF-8 文本解析。
 - 影响分析基于「需求-代码-用例」显式映射 + 规则启发式，而非真实 Git diff / AST 静态分析（接入方式见下）。
 - 回归执行记录为手工填写，未接入 CI；AI 问答为关键词检索，未使用向量嵌入。
 - 导出 `.md` 为单篇导出；未实现整库导出。
 
-**后续可扩展**：接入本地 Git 仓库读取 commit/diff、GitHub/GitLab PR 与 CI 状态、Jira/Linear 需求同步、JUnit XML 结果回写、向量检索与真正 RAG、多项目/多租户与审批流配置化。
+**后续可扩展**：统一知识构建与问答的 Task/Run 模型、完整知识关系和发布版本、PDF/DOCX 解析、成员管理，接入本地 Git 仓库读取 commit/diff、GitHub/GitLab PR 与 CI 状态、Jira/Linear 需求同步、JUnit XML 结果回写、向量检索、多租户与审批流配置化。
 
 ---
 
@@ -273,5 +297,5 @@ pnpm db:reset     # 重置数据库（删除 + 重新灌入）
 
 - 表结构、组件库、Server Action 约定、文件归属都写在 [`DEVELOPMENT.md`](./DEVELOPMENT.md)，改代码前先读。
 - 所有枚举的标签与颜色集中在 `src/lib/constants.ts`，不要在页面里硬编码中文状态。
-- 所有写操作必须经过 Server Action 并做权限校验 + 审计日志。
+- 写操作在 Server Action 或上传 Route Handler 中执行，服务端必须校验权限并记录审计日志。
 - 数据库文件与 `.env.local` 已加入 `.gitignore`；示例数据由 `src/lib/db/seed-*.ts` 生成，可安全修改后 `pnpm db:reset`。
