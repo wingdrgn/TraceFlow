@@ -1,5 +1,9 @@
 # Engineering contracts
 
+## Target Agent design
+
+[Agent 平台目标架构](../../../docs/agent-platform-architecture.zh-CN.md) is the approved design for future Agent Architecture, Harness, Environment, directory boundaries, dependencies, and migration gates. The implementation contracts below describe the current SQLite PoC. PostgreSQL, the independent Worker, pg-boss, and the target directories have not been implemented. Keep current behavior and target design distinct when changing an Agent path.
+
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | Routes and UI | `src/app/`, `src/components/` | Server pages, client interactions, API routes |

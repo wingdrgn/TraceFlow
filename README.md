@@ -1,5 +1,7 @@
 # TraceFlow
 
+Agent 平台的目标技术架构、目录设计和依赖清单见 [Agent 平台目标架构](docs/agent-platform-architecture.zh-CN.md)。该设计尚未实施；以下运行说明仍描述当前 SQLite PoC。
+
 > Development Lifecycle Traceability Platform · 研发全链路追溯平台（PoC）
 
 > 面向 **PM / Tech / Test** 三个维度的项目知识库与全链路追溯平台：

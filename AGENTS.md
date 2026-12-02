@@ -21,6 +21,12 @@ Use `package.json` and the current code as the source of truth:
 - Zod: data validation
 - ESLint: `9.x` with `eslint-config-next` `15.5.10`
 
+## Target Agent Architecture
+
+The approved target design is recorded in [`docs/agent-platform-architecture.zh-CN.md`](docs/agent-platform-architecture.zh-CN.md). It defines Agent Architecture, Agent Harness, Agent Environment, module boundaries, interfaces, and the planned PostgreSQL, independent Worker, pg-boss, and shared object storage stack. This is a design contract for future work, not a description of implemented code or installed dependencies. Keep the current technology list above aligned with `package.json` until migration occurs.
+
+When implementing Agent work, preserve the target ownership boundaries: domain services own Task transitions and business records; LangGraph owns only graph working state; the queue owns delivery attempts. Use an explicit execution context in workers and route all tool calls through server-side authorization and audit. Follow the staged migration and verification gates in the target design.
+
 ## Common Commands
 
 ```bash
@@ -45,6 +51,7 @@ Run `pnpm build` before `pnpm start`.
 
 ## Working Principles
 
+- Apply the [`in-your-own-words` skill](.agents/skills/in-your-own-words/SKILL.md) whenever the user presents a request or question. First restate the understood goal and problem, then stop and wait for the user's explicit confirmation. Do not answer, call tools, delegate, or act on that request before confirmation. If the user corrects or adds to the request, restate the revised understanding and wait again. After confirmation, proceed without requesting a second routine approval.
 - Understand the current implementation and call paths before coding. Do not invent project behavior.
 - Ask the user when a material ambiguity in requirements, data relationships, or permission boundaries could change the implementation. For minor choices that do not block the work, use a reasonable default and state the assumption.
 - Keep code simple and clear. Avoid unrelated refactoring and duplicated logic.

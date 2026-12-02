@@ -1,6 +1,6 @@
-# TraceFlow Agent Environment：基础架构设计
+# TraceFlow Agent Environment：早期设计记录
 
-> 状态：目标设计提案，2026-11-30。本文先定义 Agent 的运行环境，不规定整个产品必须分成几层。标记为“目标”的对象尚未实现。
+> 状态：2026-11-30 的早期提案，保留作背景。2026-12-02 的 [Agent 平台目标架构](./agent-platform-architecture.zh-CN.md) 已确定 Architecture、Harness、Environment 三层及独立 Worker/PostgreSQL/pg-boss 目标。本文关于“第一阶段沿用 Next.js 服务端与 SQLite”的建议不再代表目标选型；当前实际能力见 [Agent 能力链路](./agent-capability-chains.zh-CN.md)。
 
 ## 1. 目标与边界
 
