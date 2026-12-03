@@ -1,17 +1,12 @@
 import { agentMentions, agentRegistry } from "@/agent/registry";
+import { businessAnalystDefinition } from "@/agent/definitions/business-analyst";
 
 const agentPresentation: Record<string, { slug: string; name: string; identityLabel: string; descriptionLabel: string }> = {
-  "agent.ba": {
+  [businessAnalystDefinition.id]: {
     slug: "ba",
     name: "BA Agent",
     identityLabel: "Business analyst",
     descriptionLabel: "Read-only requirement traceability and impact scope analysis.",
-  },
-  "agent.requirement-traceability-analyst": {
-    slug: "requirement-traceability-analyst",
-    name: "Requirement Traceability Analyst",
-    identityLabel: "Requirement analyst",
-    descriptionLabel: "Read-only requirement traceability analysis.",
   },
 };
 

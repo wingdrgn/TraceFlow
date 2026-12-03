@@ -1,10 +1,19 @@
 import type { Permission } from "@/lib/rbac";
 import type { z } from "zod";
 
-export type AssetRef = `${string}@${number}`;
+export type AgentAssetId = `agent.${string}`;
+export type ConfigurationAssetId = `configuration.${string}`;
+export type SkillAssetId = `skill.${string}`;
+export type ToolAssetId = `tool.${string}`;
+export type AssetId = AgentAssetId | ConfigurationAssetId | SkillAssetId | ToolAssetId;
+export type AssetRef = `${AssetId}@${number}`;
+
+export function assetRef(id: AssetId, version: number): AssetRef {
+  return `${id}@${version}`;
+}
 
 export interface AgentDefinition {
-  id: string;
+  id: AgentAssetId;
   version: number;
   name: string;
   description: string;
@@ -20,7 +29,7 @@ export interface AgentDefinition {
 }
 
 export interface AgentConfiguration {
-  id: string;
+  id: ConfigurationAssetId;
   revision: number;
   agentRef: AssetRef;
   modelPolicyId: string;
@@ -44,10 +53,13 @@ export interface AgentManifest {
   requirementKey: string;
   workspaceId: number;
   actorId: number;
+  capability: "traceability" | "impact";
+  changeKey?: string;
+  proposal?: string;
 }
 
 export interface SkillDefinition {
-  id: string;
+  id: SkillAssetId;
   version: number;
   name: string;
   description: string;
@@ -57,7 +69,7 @@ export interface SkillDefinition {
 }
 
 export interface ToolDefinition {
-  id: string;
+  id: ToolAssetId;
   version: number;
   name: string;
   description: string;

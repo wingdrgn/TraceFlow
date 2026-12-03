@@ -13,6 +13,7 @@ export const readTraceabilityOutput = z.object({
   tasks: z.array(z.object({ key: z.string(), title: z.string(), status: z.string(), url: z.string() })),
   codeModules: z.array(z.object({ key: z.string(), name: z.string(), url: z.string() })),
   testCases: z.array(z.object({ key: z.string(), title: z.string(), status: z.string(), lastResult: z.string(), url: z.string() })),
+  materials: z.array(z.object({ type: z.enum(["document", "source"]), title: z.string(), summary: z.string(), content: z.string(), url: z.string() })),
   counts: z.object({ tasks: z.number(), codeModules: z.number(), testCases: z.number() }),
   gaps: z.array(z.string()),
 }).nullable();
@@ -21,7 +22,7 @@ export const readTraceabilityToolDefinition = {
   id: "tool.requirements.read-traceability",
   version: 1,
   name: "read_requirement_traceability",
-  description: "Read one requirement and its linked delivery records.",
+  description: "Read one requirement, its linked delivery records, documents, and matching processed Source text.",
   inputSchema: readTraceabilityInput,
   outputSchema: readTraceabilityOutput,
   effect: "read",
