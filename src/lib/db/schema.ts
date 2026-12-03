@@ -288,6 +288,21 @@ CREATE TABLE IF NOT EXISTS sources (
   UNIQUE(id, project_id)
 );
 
+CREATE TABLE IF NOT EXISTS local_repository_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  source_id INTEGER NOT NULL,
+  directory_path TEXT NOT NULL,
+  branch TEXT NOT NULL DEFAULT '',
+  head_commit TEXT NOT NULL DEFAULT '',
+  dirty INTEGER NOT NULL DEFAULT 0,
+  checked_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(source_id),
+  UNIQUE(project_id, directory_path),
+  FOREIGN KEY (source_id, project_id) REFERENCES sources(id, project_id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS source_versions (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id    INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -457,6 +472,14 @@ CREATE TABLE IF NOT EXISTS ask_turns (
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   thread_id INTEGER NOT NULL,
   question TEXT NOT NULL,
+  requested_scope TEXT NOT NULL DEFAULT 'auto' CHECK (requested_scope IN ('auto','general','workspace')),
+  resolved_route TEXT NOT NULL DEFAULT '' CHECK (resolved_route IN ('','general','workspace','mixed')),
+  route_reason TEXT NOT NULL DEFAULT '',
+  model_status TEXT NOT NULL DEFAULT 'not_called' CHECK (model_status IN ('not_called','succeeded','failed')),
+  graph_version INTEGER NOT NULL DEFAULT 1,
+  attempt_id INTEGER NOT NULL DEFAULT 1,
+  plan_json TEXT NOT NULL DEFAULT '{}',
+  step_claimed_at TEXT,
   agent_ref TEXT NOT NULL DEFAULT '',
   agent_manifest_json TEXT NOT NULL DEFAULT '{}',
   status TEXT NOT NULL CHECK (status IN ('pending','composing','completed','failed')),
@@ -481,6 +504,23 @@ CREATE TABLE IF NOT EXISTS ask_events (
   created_at TEXT NOT NULL,
   FOREIGN KEY (turn_id, project_id) REFERENCES ask_turns(id, project_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS ba_impact_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ask_turn_id INTEGER NOT NULL,
+  requirement_id INTEGER NOT NULL REFERENCES requirements(id) ON DELETE CASCADE,
+  change_request_id INTEGER REFERENCES change_requests(id) ON DELETE SET NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  evidence_digest TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(ask_turn_id),
+  UNIQUE(id, project_id),
+  FOREIGN KEY (ask_turn_id, project_id) REFERENCES ask_turns(id, project_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_ba_impact_reports_actor ON ba_impact_reports(project_id, actor_id, created_at);
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -512,6 +552,7 @@ CREATE INDEX IF NOT EXISTS idx_runs_plan ON test_runs(plan_id);
 CREATE INDEX IF NOT EXISTS idx_runs_case ON test_runs(test_case_id);
 CREATE INDEX IF NOT EXISTS idx_documents_category ON documents(category);
 CREATE INDEX IF NOT EXISTS idx_sources_project ON sources(project_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_local_repository_links_project ON local_repository_links(project_id, source_id);
 CREATE INDEX IF NOT EXISTS idx_source_versions_source ON source_versions(source_id, number);
 CREATE INDEX IF NOT EXISTS idx_source_files_version ON source_files(version_id, relative_path);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_source_files_id_project ON source_files(id, project_id);

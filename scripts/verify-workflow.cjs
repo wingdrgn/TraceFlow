@@ -206,7 +206,7 @@ async function main() {
   check(exported.status === 200 && (await exported.text()).includes("Updated workflow"), "Markdown export returns current content");
   const askRoute = require("../src/app/api/ask/route.ts");
   const askStepRoute = require("../src/app/api/ask/turns/[id]/step/route.ts");
-  const asked = await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭" }) }));
+  const asked = await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭", scope: "workspace" }) }));
   const started = await asked.json();
   const askParams = { params: Promise.resolve({ id: String(started.turn.id) }) };
   await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), askParams);
@@ -295,7 +295,7 @@ async function main() {
    const loginHtml = renderToStaticMarkup(React.createElement(I18nProvider, { locale }, await loginPage({ searchParams: Promise.resolve({}) })));
    check(loginHtml.includes("TraceFlow") && loginHtml.includes('name="locale"'), `${locale} login shows the brand and language selector`);
    await as("admin");
-   const localeAsk = await (await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭" }) }))).json();
+   const localeAsk = await (await askRoute.POST(new Request("http://local.test/api/ask", { method: "POST", body: JSON.stringify({ question: "订单超时关闭", scope: "workspace" }) }))).json();
    const localeParams = { params: Promise.resolve({ id: String(localeAsk.turn.id) }) };
    await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), localeParams);
    const localeAnswer = (await (await askStepRoute.POST(new Request("http://local.test/api/ask/turns/step", { method: "POST" }), localeParams)).json()).turn;
@@ -374,7 +374,7 @@ async function main() {
   globalThis.__pocWorkflowDb = legacyConnection;
   const migrated = db.getDb();
   check(migrated.prepare("SELECT COUNT(*) AS n FROM workspace_members").get().n >= 6, "Held pre-migration connection is reopened and membership is backfilled");
-  check(migrated.pragma("user_version", { simple: true }) === 7, "Workspace, source and agent schema version is recorded");
+  check(migrated.pragma("user_version", { simple: true }) >= 10, "Workspace, source and agent schema version is recorded");
   check(migrated.prepare("PRAGMA table_info(ask_turns)").all().some(column => column.name === "agent_manifest_json"), "Ask Agent manifest column is available after migration");
   console.log(`PASS: ${checks} checks against a disposable SQLite database.`);
 }

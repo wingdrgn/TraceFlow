@@ -19,7 +19,7 @@ type GlobalDb = typeof globalThis & {
 };
 
 const globalDb = globalThis as GlobalDb;
-const DB_SCHEMA_VERSION = 7;
+const DB_SCHEMA_VERSION = 11;
 
 export function getDbPath(): string {
   const configured = process.env.DB_PATH;
@@ -38,6 +38,15 @@ export function openDatabase(): DB {
   migrateSourceProcessingColumns(db);
   addColumnIfMissing(db, "ask_turns", "agent_ref", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "ask_turns", "agent_manifest_json", "TEXT NOT NULL DEFAULT '{}'");
+  addColumnIfMissing(db, "ask_turns", "requested_scope", "TEXT NOT NULL DEFAULT 'workspace'");
+  addColumnIfMissing(db, "ask_turns", "resolved_route", "TEXT NOT NULL DEFAULT 'workspace'");
+  addColumnIfMissing(db, "ask_turns", "route_reason", "TEXT NOT NULL DEFAULT 'Legacy Workspace answer'");
+  addColumnIfMissing(db, "ask_turns", "model_status", "TEXT NOT NULL DEFAULT 'not_called'");
+  addColumnIfMissing(db, "ask_turns", "graph_version", "INTEGER NOT NULL DEFAULT 1");
+  addColumnIfMissing(db, "ask_turns", "attempt_id", "INTEGER NOT NULL DEFAULT 1");
+  addColumnIfMissing(db, "ask_turns", "plan_json", "TEXT NOT NULL DEFAULT '{}'");
+  addColumnIfMissing(db, "ask_turns", "step_claimed_at", "TEXT");
+  db.prepare("UPDATE ask_turns SET model_status='succeeded' WHERE mode='llm' AND model_status='not_called'").run();
   migrateDocumentSlugConstraint(db);
   const auditColumns = db.prepare("PRAGMA table_info(audit_logs)").all() as { name: string }[];
   if (!auditColumns.some(column => column.name === "project_id")) {
@@ -134,7 +143,7 @@ function migrateDocumentSlugConstraint(db: DB): void {
   }
 }
 
-const PROJECT_TABLES = ["milestones", "requirements", "tasks", "code_modules", "change_requests", "test_cases", "regression_plans", "documents", "sources", "source_versions", "source_files", "source_processing_runs", "source_chunks", "agent_runs", "agent_run_events", "knowledge_facts", "knowledge_candidates", "workflow_node_events", "ask_threads", "ask_turns", "ask_events", "audit_logs"] as const;
+const PROJECT_TABLES = ["milestones", "requirements", "tasks", "code_modules", "change_requests", "test_cases", "regression_plans", "documents", "sources", "local_repository_links", "source_versions", "source_files", "source_processing_runs", "source_chunks", "agent_runs", "agent_run_events", "knowledge_facts", "knowledge_candidates", "workflow_node_events", "ask_threads", "ask_turns", "ask_events", "ba_impact_reports", "audit_logs"] as const;
 const RELATED_TABLES: Record<string, [string, string]> = {
   requirement_code_links: ["requirements", "requirement_id"],
   test_case_requirement_links: ["test_cases", "test_case_id"],

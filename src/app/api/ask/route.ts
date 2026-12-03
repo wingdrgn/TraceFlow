@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { getAskThread, listAskThreads, startAskTurn } from "@/lib/ask-conversation";
 import { logAudit } from "@/lib/audit";
+import type { AskScope } from "@/lib/ask-routing";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,9 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || !("question" in body) || typeof body.question !== "string") throw new Error("Invalid question.");
     const threadId = "threadId" in body && body.threadId !== null ? Number(body.threadId) : undefined;
     if (threadId !== undefined && (!Number.isSafeInteger(threadId) || threadId <= 0)) throw new Error("Invalid conversation.");
-    const turn = startAskTurn(body.question, user.id, threadId);
+    const scope = "scope" in body ? body.scope : "auto";
+    if (scope !== "auto" && scope !== "general" && scope !== "workspace") throw new Error("Invalid question scope.");
+    const turn = startAskTurn(body.question, user.id, threadId, scope as AskScope);
     logAudit(user, "asked", "ai", turn.id, body.question.slice(0, 200));
     return Response.json({ turn, detail: getAskThread(turn.thread_id, user.id), threads: listAskThreads(user.id) }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
