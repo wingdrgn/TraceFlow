@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   Boxes,
   FileText,
   FlaskConical,
@@ -26,7 +27,6 @@ export interface NavSection {
   adminOnly?: boolean;
 }
 
-/** 侧边导航：覆盖三维度 + 知识库 + 系统管理 */
 export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Overview",
@@ -60,6 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/docs", label: "Sources and knowledge", icon: BookOpen, description: "Imported sources and knowledge documents" },
       { href: "/ask", label: "Knowledge Q&A", icon: Sparkles, description: "Answers based on project knowledge" },
+      { href: "/agents", label: "Agent management", icon: Bot, description: "Registered Agent capabilities and status" },
     ],
   },
   {
