@@ -8,6 +8,7 @@ These are the human-approved project rules. Agents may suggest additions, but mu
 - Reuse existing UI components, utilities, queries, permissions, and localization implementations. Avoid duplicate implementations.
 - Preserve module responsibilities and dependency boundaries. Before editing, inspect the relevant pages, components, Server Actions, queries, domain logic, and data structures.
 - When changing data structures, review the schema, migrations, types, seed data, queries, and write paths together.
+- Keep one current Definition and Configuration per product Agent role. Name both files with the full role in kebab-case, such as `business-analyst.ts`. Match the Definition ID to its full role filename, such as `agent.business-analyst`, and name the current Configuration `configuration.<role>.default`. Asset versions and Configuration revisions start at 1 for a new ID and live in their `version` or `revision` fields. Pair a Definition's Markdown instructions with the same basename. Do not retain historical Agent source directories or Skill text in `src/agent`.
 
 ## Security and data writes
 
@@ -37,6 +38,6 @@ These are the human-approved project rules. Agents may suggest additions, but mu
 
 The current repository includes a `quality` CI job that runs `pnpm lint` and `pnpm typecheck` on pushes and pull requests once committed. It is not a required branch check until branch protection is configured. Local enforcement has these limits:
 
-- ESLint checks source code under `src/` through `pnpm lint`.
-- The Codex Stop hook runs both checks when source files have uncommitted changes, after Codex trusts the hook.
+- `pnpm lint` runs ESLint on `src/` and `scripts/guardrails/check-agent-assets.mjs` on product Agent asset IDs, versions, references, and filenames.
+- The Codex Stop hook runs `pnpm lint` and `pnpm typecheck` when source files have uncommitted changes, after Codex trusts the hook. Its lint step includes the Agent filename check.
 - Repository branch protection must mark `quality` as required for merge blocking. The local hook does not provide that merge gate.
