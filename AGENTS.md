@@ -60,7 +60,7 @@ Run `pnpm build` before `pnpm start`.
 - Ask the user when a material ambiguity in requirements, data relationships, or permission boundaries could change the implementation. For minor choices that do not block the work, use a reasonable default and state the assumption.
 - Keep code simple and clear. Avoid unrelated refactoring and duplicated logic.
 - After making changes, run checks relevant to the change and report their results and any unverified areas.
-- Apply the [`unslop` skill](.agents/skills/unslop/SKILL.md) to every user-facing reply before sending it. Preserve technical meaning, code identifiers, fixed terminology, and Chinese text when applying its English writing rules.
+- Read and apply the [`unslop` skill](.agents/skills/unslop/SKILL.md) before every assistant-authored message visible to the user, including progress updates, clarification requests, and final replies. Check each message before sending it, including messages after tool calls or context compaction. Apply its Chinese and English guidance while preserving technical meaning, code identifiers, and fixed terminology.
 - Do not commit or push Git changes without authorization.
 
 

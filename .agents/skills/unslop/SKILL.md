@@ -1,13 +1,13 @@
 ---
 name: unslop
-description: Apply before every user-facing reply to remove AI writing patterns while preserving meaning and the language used.
+description: Apply before every user-visible assistant message, including progress updates, questions, and final replies, to remove AI writing patterns in Chinese and English.
 ---
 
 # Unslop
 
-Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Preserve meaning and match the intended tone.
+Before sending each assistant-authored message visible to the user, edit it to remove AI patterns. This includes progress updates, clarification requests, and final replies, even after a tool call or context compaction. Scan the draft, rewrite it, then send only the revised text. Preserve meaning and match the intended tone.
 
-Apply the English-specific rules to English prose. Preserve Chinese phrasing, code identifiers, commands, quoted text, and fixed product terms.
+Apply language-neutral rules to Chinese and English. Apply English grammar and vocabulary rules to English prose. In Chinese, remove empty openings, repeated summaries, stock transitions, exaggerated claims, and vague promises. State the action or finding directly. Keep necessary headings and lists when they make the response easier to read. Preserve code identifiers, commands, quoted text, and fixed product terms.
 
 Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 

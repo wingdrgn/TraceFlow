@@ -230,6 +230,15 @@ def load_breadcrumbs(root: Path) -> dict[str, str]:
     return result
 
 
+def load_unslop_policy(root: Path) -> str:
+    skill = root / ".agents" / "skills" / "unslop" / "SKILL.md"
+    try:
+        content = skill.read_text(encoding="utf-8")
+    except OSError:
+        return f"<reply-style>Cannot read {skill}; report that the response-style policy is unavailable.</reply-style>"
+    return f"<reply-style>Apply this policy before every user-visible assistant message:\n{content}\n</reply-style>"
+
+
 def _read_trellis_config(root: Path) -> dict:
     """Load .trellis/config.yaml via the bundled trellis_config helper.
 
@@ -363,6 +372,7 @@ def main() -> int:
         if task is None:
             parts.append(CODEX_NO_TASK_BOOTSTRAP_NOTICE)
         parts.append(_codex_mode_banner(config))
+        parts.append(load_unslop_policy(root))
         parts.append(breadcrumb)
         breadcrumb = "\n\n".join(parts)
 
