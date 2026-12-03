@@ -1,6 +1,6 @@
 # TraceFlow Agent Platform Target Architecture
 
-> Status: Target design with a first BA vertical slice, 2026-12-03. OpenAI Agents SDK is installed for a manually invoked read-only BA role; the requirement read service lives in `src/modules`. Most code has not moved. PostgreSQL, a Worker, a queue, and object storage are not installed. Current behavior is defined by [Agent capability chains](./agent-capability-chains.zh-CN.md), the [current engineering architecture](../.trellis/spec/engineering/architecture.md), and `package.json`.
+> Status: Target design with read-only BA traceability and requirement-change impact capabilities, 2026-12-03. OpenAI Agents SDK runs manually invoked BA turns; requirement reads and impact report snapshots live in `src/modules`. Most code has not moved. PostgreSQL, a Worker, a queue, and object storage are not installed. Current behavior is defined by [Agent capability chains](./agent-capability-chains.zh-CN.md), the [current engineering architecture](../.trellis/spec/engineering/architecture.md), and `package.json`.
 
 ## 1. Decision scope
 
@@ -8,7 +8,7 @@ TraceFlow uses Agents to carry out software delivery tasks, linking requirements
 
 The **selected target runtime for ordinary product Agents** is the TypeScript `@openai/agents` SDK. It handles autonomous Tool Calling, Agent-as-Tool, handoffs, and pause/resume. TraceFlow defines roles, runtime configurations, shared Skills and Tools, trusted registration, and business boundaries. Existing LangGraph.js graphs continue to run; use LangGraph for future processes only when explicit steps, branches, or human nodes are needed. An ordinary role does not require a LangGraph sequence graph.
 
-The first Requirement Traceability Analyst has a mocked Chat Completions Tool Calling verification; a live provider has not been verified. A standard OpenAI SDK `Agent` does not automatically discover product `SKILL.md` files; composition parses approved Skill metadata and loads its instruction body explicitly. If autonomous file Skill discovery, companion resources, or sandbox execution become requirements, validate `SandboxAgent` or revisit SDK selection. Do not claim those features are already provided by an ordinary Agent. See [OpenAI Agents](https://openai.github.io/openai-agents-js/), [Agent-as-Tool and handoffs](https://openai.github.io/openai-agents-js/guides/multi-agent/), and [Sandbox Skills](https://openai.github.io/openai-agents-js/guides/sandbox-agents/concepts/).
+The read-only BA traceability and impact paths have mocked Chat Completions Tool Calling verification; a live provider has not been verified. A standard OpenAI SDK `Agent` does not automatically discover product `SKILL.md` files; composition parses approved Skill metadata and loads its instruction body explicitly. If autonomous file Skill discovery, companion resources, or sandbox execution become requirements, validate `SandboxAgent` or revisit SDK selection. Do not claim those features are already provided by an ordinary Agent. See [OpenAI Agents](https://openai.github.io/openai-agents-js/), [Agent-as-Tool and handoffs](https://openai.github.io/openai-agents-js/guides/multi-agent/), and [Sandbox Skills](https://openai.github.io/openai-agents-js/guides/sandbox-agents/concepts/).
 
 | Candidate | Assessment for TraceFlow |
 | --- | --- |
@@ -31,7 +31,7 @@ Short-lived execution state lives in SDK `RunState`/Session or existing LangGrap
 
 The SDK supplies the Agent loop, Tool Calling, handoffs, approval interruption, and resume primitives. TraceFlow's `agent/runtime` application service owns product-level Run creation, version snapshots, events, cancellation, resumption, and links to business records. It does not recreate a generic Agent decision loop. A server entry point validates the principal, Workspace, target resource, and request idempotency key. Each Tool execution revalidates permission, arguments, approval, budget, and target version. Business modules deduplicate writes using stable operation keys and record audits.
 
-An external Run has one top-level executor. SDK `RunState`/Session resumes SDK execution; a LangGraph checkpoint resumes graph working state. They must not both control the same execution segment. Existing Source building and ordinary `/ask` questions continue using their current LangGraph graphs; explicit `@requirement-traceability` Ask turns use the SDK, with `@BA` retained as an alias. If a future Graph node invokes an SDK Agent, the nested call must not create a competing external Run state.
+An external Run has one top-level executor. SDK `RunState`/Session resumes SDK execution; a LangGraph checkpoint resumes graph working state. They must not both control the same execution segment. Existing Source building and all ordinary `/ask` questions use LangGraph; General composition calls the Chat Completions adapter inside the Ask graph. Explicit `@BA` traceability or impact turns use the SDK. The BA role selects a bounded capability by question intent and pins the selected assets. If a future Graph node invokes an SDK Agent, the nested call must not create a competing external Run state.
 
 Today, Next.js pages or APIs drive execution. Closing the page can stop later Source-building steps; there is no background Worker. Add an independent Worker, persistent Run commands, outbox, queue, and recovery scan when execution must survive browser closure or process failure. A Worker receives explicit execution context; it cannot borrow a Next.js request session or AsyncLocalStorage. Verify TypeScript paths and server-only modules in the independent process.
 
@@ -58,7 +58,7 @@ Pass server-constructed principal, Workspace, Run, and capability context explic
 
 | Stage | Dependency or infrastructure | Responsibility and integration gate |
 | --- | --- | --- |
-| Installed now | `@langchain/core`, `@langchain/langgraph`, `@langchain/langgraph-checkpoint-sqlite`, `@openai/agents`, `zod`, `yaml`, `better-sqlite3` | Existing graphs and SQLite data plus the first read-only Requirement Traceability Analyst; `package.json` is authoritative |
+| Installed now | `@langchain/core`, `@langchain/langgraph`, `@langchain/langgraph-checkpoint-sqlite`, `@openai/agents`, `zod`, `yaml`, `better-sqlite3` | Existing graphs and SQLite data plus read-only BA traceability and impact analysis; `package.json` is authoritative |
 | First role SDK integration | BA requirement traceability review | Mocked Chat Completions Tool Calling and Workspace denial are verified; live provider, streaming, handoff, and approval resume remain unverified |
 | Model adapter | Candidate SDK `OpenAIProvider({ baseURL, apiKey, useResponses: false })` | Current default is DeepSeek-compatible Chat Completions; existing `src/lib/llm.ts` is not an SDK model instance. See [model configuration](https://openai.github.io/openai-agents-js/guides/models/). |
 | PostgreSQL foundation | Planned `pg`, development dependencies `@types/pg` and `node-pg-migrate` | Connection, explicit migrations, Workspace-scoped queries; verify in stages against existing SQLite |
@@ -74,7 +74,7 @@ The earlier PostgreSQL 17, pg-boss, object storage, and independent Worker plan 
 
 ## 7. Staged delivery and acceptance
 
-1. Completed: create the module scaffold and Agent contracts, then integrate the first read-only Requirement Traceability Analyst, Tool, Skill, and manual `@requirement-traceability` Ask entry. `@BA` remains an alias. Existing LangGraph flows remain.
+1. Completed: create the module scaffold and Agent contracts, then integrate read-only requirement traceability and impact analysis as BA capabilities through `@BA`. Existing LangGraph flows remain.
 2. Next SDK validation: verify BA against a live compatible model endpoint, then separately validate Agent-as-Tool, handoff, approval resume, and any new runtime policies before enabling them.
 3. Business service migration: move commands and queries shared by Web entry points and Agent Tools into `modules/*` one call path at a time. Preserve SQLite behavior initially; verify audit, permission, evidence, and existing graph regression.
 4. Background execution and storage: when continuous execution is required, add Worker, persistent Run/outbox/queue. Validate historical data, crash recovery, and side-effect idempotency separately from database and object storage migration.

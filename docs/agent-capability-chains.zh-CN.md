@@ -1,6 +1,6 @@
 # TraceFlow Agent 能力链路
 
-> 当前代码事实，2026-11-30。本文记录真实节点、输入输出与已知边界。
+> 当前代码事实，2026-12-03。本文记录真实节点、输入输出与已知边界。
 
 ## 技术方向
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | Source 导入、解码、切段 | 确定性服务端代码；不调用模型或 LangGraph |
 | 全 Source 语义构建 | LangGraph.js：每个保存的片段运行 `read → extract → verify`；审核图运行 `await_confirmation → publish` |
-| 正式 `/ask` | LangGraph.js：`retrieve → validate_evidence → compose → persist` |
+| 正式 `/ask` | 普通问题统一使用 LangGraph.js 理解问题并分流；`@BA` 的需求追溯和影响分析使用 Agents SDK。BA 可保存只读影响报告 |
 
 共同的 checkpoint 工厂在 `src/lib/agent/workflow-runtime.ts`，写入业务数据库同目录的 `agent-checkpoints.db`。业务状态、候选、事实和可审查的节点事件仍以 `app.db` 为准。页面展示模型实际输出和工具结果，不展示模型隐藏的内部推理。
 
@@ -39,19 +39,21 @@ Next.js 在服务端外部加载 `@langchain/langgraph-checkpoint-sqlite`，使�
 
 ## 正式问答
 
+普通问题进入统一 LangGraph。`understand` 用模型结合当前问题和最近三轮问题生成结构化计划；`validate_plan` 校验后选择通用、Workspace、混合、澄清或模型不可用分支。通用回答不读取 Workspace，也不发送项目记录。没有模型时，只有明确项目编号能触发本地 Workspace 检索。
+
 ```text
-提交问题 → retrieve → validate_evidence → checkpoint 暂停
-→ compose → persist → 回答、固定引用和节点记录
+提交问题 → load_context → understand → validate_plan
+  ├─ 通用 → compose_general → persist
+  ├─ 澄清或不可用 → persist
+  └─ Workspace 或混合 → retrieve_workspace → lock_evidence → checkpoint 暂停
+                           → compose_grounded → persist
 ```
 
-| 节点 | 实际行为 |
-| --- | --- |
-| `retrieve` | 搜索当前版本的 `source_chunks`、用户发布的 `knowledge_facts` 和项目记录；结果标明 `source_chunk`、`published_knowledge` 或 `project` |
-| `validate_evidence` | 检查 SourceVersion/processing run，保存有界证据与固定引用，状态变为 `composing`；LangGraph 在节点后暂停，让 UI 显示阶段 |
-| `compose` | 继续核对证据版本，变化则返回待检索；模型只收到编号证据和最近三轮对话摘要，要求 `[n]` 引用；模型不可用时返回明确标记的本地摘录 |
-| `persist` | 保存回答、模型/降级模式、引用与完成事件 |
+检索当前版本的 `source_chunks`、已发布的 `knowledge_facts` 和项目记录。checkpoint 只保存证据引用、版本和摘要，不保存资料原文。恢复后重新读取并核对 SourceVersion 与处理修订，过期时限次刷新。模型回答的 Workspace 事实必须用 `[n]` 引用；无效引用会退回本地摘录。运行详情可区分理解问题和生成回答的模型调用。旧版本回合仍由旧执行器继续。
 
 每条回答有运行详情链接。只有对话所有者可查看问答运行详情；Source 运行详情受 Workspace 与 `ai.ask` 权限控制。引用定位固定 SourceVersion、文件和行。现有检索采用 SQLite `LIKE` 加服务端排序，不具备跨语言/同义词/大规模代码库的语义检索质量保证；模型回答也没有逐句程序级事实校验。
+
+`@BA` 新回合固定追溯或影响范围分析能力。影响范围分析可直接接受自然语言问题，REQ、CR 和具体拟议变化均可选。BA 先检索当前 Workspace 的业务记录和已处理 Source，识别需求；无法确定唯一对象时给出澄清选项。随后读取需求显式关联、共享模块/用例的相邻需求，再按需求或变化内容检索当前 Source 片段和已发布事实。Tool 每次核对用户、Workspace 与选定需求。模型只能提出带有效证据编号的待核实假设，直接关联仍只是关系事实。仅有 REQ 时照样生成报告；模型失败时保存有限报告；分析中证据变化时报告标过期。报告在 `/ba/impact/[id]` 向 Ask 回合所有者展示，包含分析要点、逐项候选、路径、证据与覆盖缺口，不回写正式变更影响或审批记录。
 
 ## 同批资料验收
 

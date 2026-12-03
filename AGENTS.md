@@ -18,7 +18,7 @@ Use `package.json` and the current code as the source of truth:
 - Tailwind CSS: `4.3.4`
 - SQLite: accessed through `better-sqlite3` `12.4.1`
 - `@langchain/core` / LangGraph.js: current Agent workflows
-- `@openai/agents`: manually invoked Requirement Traceability Analyst on `/ask`
+- `@openai/agents`: manually invoked BA Agent on `/ask`
 - `yaml`: product Skill frontmatter parsing
 - Zod: data validation
 - ESLint: `9.x` with `eslint-config-next` `15.5.10`
@@ -29,7 +29,7 @@ The complete target module layout is in [`docs/project-module-architecture.md`](
 
 For new product Agents, follow [`docs/agent-development-contracts.md`](docs/agent-development-contracts.md). Keep Agent definitions, runtime configurations, shared Skills, shared Tools, and versioned registration separate. Definitions set maximum capabilities; configurations select subsets and cannot relax permissions or approvals. Product Skills under `src/agent/skills` are separate from developer-assistant instructions under `.agents/skills`. A Skill never grants Tool or Workspace permissions.
 
-`@openai/agents` runs the first read-only Requirement Traceability Analyst. Users invoke it with `@requirement-traceability REQ-001 ...` on `/ask`; `@BA` remains an alias. It reviews requirement links through one Workspace-scoped Tool and a trusted product Skill. Ordinary SDK Agents do not natively discover repository `SKILL.md` files; composition parses the approved Skill and loads only its Markdown body. The previous `agent.ba@1` and Skill version remain resolvable for stored Ask turns. Agent-as-Tool, handoff, SDK session resume, and write Tools remain future work. Ordinary Ask and Source workflows continue through LangGraph. Requirement facts belong to the business module; the Ask turn stores outward status and pinned asset references. Every Tool call must recheck the real actor, Workspace, and permission; existing Ask starts are audited.
+`@openai/agents` runs the read-only BA Agent. Users invoke it with a natural-language `@BA` question on `/ask`; REQ and CR keys are optional. BA identifies a requirement from current Workspace material, then selects traceability or impact analysis through Workspace-scoped Tools and trusted product Skills. Ordinary SDK Agents do not natively discover repository `SKILL.md` files; composition parses the approved Skill and loads only its Markdown body. Only the current BA Agent assets remain executable; completed Ask answers are stored independently. Agent-as-Tool, handoff, SDK session resume, and write Tools remain future work. Ordinary Ask and Source workflows continue through LangGraph. Requirement facts belong to the business module; the Ask turn stores outward status and pinned asset references. Every Tool call must recheck the real actor, Workspace, and permission; existing Ask starts are audited.
 
 ## Common Commands
 

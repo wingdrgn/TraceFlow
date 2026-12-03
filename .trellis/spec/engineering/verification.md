@@ -2,7 +2,8 @@
 
 | Check | Command | Scope |
 | --- | --- | --- |
-| Type safety | `pnpm typecheck` | TypeScript compilation without output |
+| Type safety | `pnpm typecheck` | Regenerate Next route types, then compile TypeScript without output |
+| Agent asset identities | `pnpm lint` and `node scripts/verify-agent-assets.mjs` | Semantic IDs match role, Skill, and Tool paths; positive versions, derived refs, and no historical Agent assets |
 | Isolated lifecycle | `pnpm exec node scripts/verify-workflow.cjs` | Seeded disposable SQLite database, handlers, queries, server rendering |
 | Source import | `pnpm exec node scripts/verify-source-import.cjs` | Disposable source storage, versions and Workspace isolation |
 | Source processing | `pnpm exec node scripts/verify-source-processing.cjs` | All-file chunks, LangGraph nodes, candidate review/publish, formal ask consumption, backfill and Workspace isolation |
