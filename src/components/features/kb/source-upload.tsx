@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { LocalFolderPicker } from "@/components/features/kb/local-folder-picker";
 
 type Selection = { file: File; path: string; include: boolean };
 type SourceKind = "file" | "folder";
@@ -68,6 +69,13 @@ export function SourceUpload({ existing }: { existing?: { id: number; name: stri
 
   const included = selection.filter(row => row.include);
   const totalBytes = included.reduce((sum, row) => sum + row.file.size, 0);
+  if (kind === "folder" && !existing) return <div className="space-y-5">
+    <div className="flex gap-2">
+      <Button type="button" variant="outline" onClick={() => { setKind("file"); setSelection([]); }}>{t("Single file")}</Button>
+      <Button type="button" variant="primary">{t("Local folder")}</Button>
+    </div>
+    <LocalFolderPicker />
+  </div>;
   return <div className="space-y-5">
     {!existing && <div className="flex gap-2">
       <Button type="button" variant={kind === "file" ? "primary" : "outline"} onClick={() => { setKind("file"); setSelection([]); }}>{t("Single file")}</Button>

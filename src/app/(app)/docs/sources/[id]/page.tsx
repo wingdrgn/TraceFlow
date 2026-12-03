@@ -11,6 +11,8 @@ import { SourceKnowledgeBuild } from "@/components/features/kb/source-knowledge-
 import { formatDateTime } from "@/lib/utils";
 import { PageHeader, SectionCard, Alert, ActionBanner, readActionMessages, buttonStyles } from "@/components/ui";
 import { reprocessSourceAction } from "../actions";
+import { getLocalRepository, inspectLocalDirectory, listRepositoryFiles, readRepositoryFile } from "@/lib/local-repositories";
+import { refreshLocalRepositoryAction } from "../actions";
 
 export default async function SourcePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { t, locale } = await getI18n();
@@ -19,6 +21,32 @@ export default async function SourcePage({ params, searchParams }: { params: Pro
   const source = Number.isSafeInteger(id) ? getSource(id) : undefined;
   if (!source) notFound();
   const query = await searchParams;
+  const localRepository = getLocalRepository(id);
+  if (localRepository) {
+    const liveStatus = await inspectLocalDirectory(localRepository.directory_path).catch(() => null);
+    let paths: string[] = [];
+    let unavailable = "";
+    try { paths = await listRepositoryFiles(id); } catch (error) { unavailable = error instanceof Error ? error.message : "Repository is unavailable."; }
+    const selectedPath = typeof query.path === "string" && paths.includes(query.path) ? query.path : paths[0];
+    let selected: Awaited<ReturnType<typeof readRepositoryFile>> | undefined;
+    if (selectedPath) try {
+      selected = await readRepositoryFile(id, selectedPath);
+      if (typeof query.sha256 === "string" && query.sha256 !== selected.sha256) { selected = undefined; unavailable = "Source file changed since this citation was recorded."; }
+    } catch { unavailable = "File is not readable as text."; }
+    const lines = selected?.content.split("\n").slice(0, 4000) ?? [];
+    return <div className="space-y-5">
+      <PageHeader title={source.name} description={t("Git repository · files stay in their original directory")} actions={<Link href="/docs/sources" className={buttonStyles({ size: "sm" })}>{t("Back to sources")}</Link>} />
+      <ActionBanner {...readActionMessages(query)} />
+      {unavailable && <Alert tone="amber" title={t("Repository is unavailable.")}>{t(unavailable)}</Alert>}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_270px]">
+        <div className="space-y-4">
+          <SectionCard title={t("Source files")} description={`${paths.length} ${t("files")}`}><div className="max-h-72 space-y-1 overflow-y-auto">{paths.slice(0, 300).map(item => <Link key={item} href={`/docs/sources/${id}?path=${encodeURIComponent(item)}`} className={`block truncate rounded-md px-2 py-1.5 font-mono text-xs hover:bg-muted ${item === selectedPath ? "bg-primary/10 text-primary" : ""}`} title={item}>{item}</Link>)}</div>{paths.length > 300 && <p className="text-xs text-muted-foreground">{t("Showing the first 300 tracked files.")}</p>}</SectionCard>
+          {selected && <SectionCard title={selected.path}><div className="max-h-[720px] overflow-auto rounded-md border border-border bg-muted/30 p-3 font-mono text-xs leading-5">{lines.map((line, index) => <div key={index} id={`L${index + 1}`} className="flex min-w-max scroll-mt-20"><a className="mr-4 w-10 shrink-0 text-right text-muted-foreground" href={`#L${index + 1}`}>{index + 1}</a><span className="whitespace-pre">{line || " "}</span></div>)}</div><p className="mt-2 break-all text-xs text-muted-foreground">SHA-256: {selected.sha256}</p></SectionCard>}
+        </div>
+        <SectionCard title={t("Current branch")}><div className="space-y-3 text-xs text-muted-foreground"><p className="text-sm font-medium text-foreground">{liveStatus?.isGit ? liveStatus.branch || t("Detached HEAD") : t("Repository is unavailable.")}</p>{liveStatus?.isGit && <><p className="break-all font-mono">{liveStatus.headCommit}</p><p>{t("Last checked")}: {formatDateTime(liveStatus.checkedAt, locale)}</p><p>{liveStatus.dirty ? t("Uncommitted changes") : t("Clean working tree")}</p></>}<form action={refreshLocalRepositoryAction}><input type="hidden" name="source_id" value={id} /><button className={buttonStyles({ size: "sm" })} type="submit">{t("Refresh branch")}</button></form></div></SectionCard>
+      </div>
+    </div>;
+  }
   const versions = listSourceVersions(id);
   const requestedVersion = typeof query.version === "string" ? Number(query.version) : null;
   const version = requestedVersion ? getSourceVersion(id, requestedVersion) : (source.current_version_id ? getSourceVersion(id, source.current_version_id) : versions[0]);
