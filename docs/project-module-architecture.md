@@ -1,6 +1,6 @@
 # TraceFlow Project Module Architecture
 
-> Status: Target module boundaries and directory scaffold, 2026-12-02. The directories exist, but apart from the existing `src/app` and `src/components`, the new directories contain only documentation and placeholders. Business code has not moved. For current call paths, see the [current engineering architecture](../.trellis/spec/engineering/architecture.md) and [Agent capability chains](./agent-capability-chains.zh-CN.md).
+> Status: Target module boundaries, 2026-12-03. The first Requirement Traceability Analyst implementation and requirement read service now occupy parts of `src/agent` and `src/modules`; other new directories contain only documentation and placeholders. Existing business code has not been migrated. For current call paths, see the [current engineering architecture](../.trellis/spec/engineering/architecture.md) and [Agent capability chains](./agent-capability-chains.zh-CN.md).
 
 ## 1. Module shape
 

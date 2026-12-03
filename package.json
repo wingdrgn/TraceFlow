@@ -4,7 +4,7 @@
   "private": true,
   "description": "研发全链路追溯与变更影响管理 PoC：需求 → 代码 → 测试 → 回归",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -19,6 +19,7 @@
     "@langchain/core": "1.5.1",
     "@langchain/langgraph": "1.7.5",
     "@langchain/langgraph-checkpoint-sqlite": "1.1.1",
+    "@openai/agents": "0.23.1",
     "bcryptjs": "3.0.3",
     "better-sqlite3": "12.4.1",
     "clsx": "2.1.1",
@@ -30,6 +31,7 @@
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "tailwind-merge": "3.7.0",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

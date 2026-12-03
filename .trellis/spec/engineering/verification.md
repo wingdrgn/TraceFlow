@@ -6,7 +6,7 @@
 | Isolated lifecycle | `pnpm exec node scripts/verify-workflow.cjs` | Seeded disposable SQLite database, handlers, queries, server rendering |
 | Source import | `pnpm exec node scripts/verify-source-import.cjs` | Disposable source storage, versions and Workspace isolation |
 | Source processing | `pnpm exec node scripts/verify-source-processing.cjs` | All-file chunks, LangGraph nodes, candidate review/publish, formal ask consumption, backfill and Workspace isolation |
-| Q&A conversation | `pnpm exec node scripts/verify-ask-conversation.cjs` | Saved-source retrieval, staged turn, model and local fallback, fixed citations, follow-up, owner and Workspace isolation |
+| Q&A conversation | `pnpm exec node scripts/verify-ask-conversation.cjs` | Saved-source retrieval, staged turn, BA SDK mock Tool Calling and local fallback, fixed citations, follow-up, owner and Workspace isolation |
 | HTTP smoke | `pnpm exec node scripts/smoke.mjs` | Requires an already running application |
 | Dev stylesheet | `node scripts/check-dev-css.mjs` | Requires an already running application; fetches `/login`, follows its actual stylesheet URL and requires HTTP 200, `text/css`, nonempty CSS |
 

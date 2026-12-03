@@ -15,14 +15,14 @@ export default async function RunPage({ params }: { params: Promise<{ kind: stri
   const id = Number(rawId);
   if ((kind !== "source" && kind !== "ask") || !Number.isSafeInteger(id) || id <= 0) notFound();
   const sourceRun = kind === "source" ? getSourceBuild(id) : undefined;
-  const askTurn = kind === "ask" ? get<{ id: number; question: string; answer: string; status: string; thread_id: number }>(`SELECT t.id,t.question,t.answer,t.status,t.thread_id
+  const askTurn = kind === "ask" ? get<{ id: number; question: string; answer: string; status: string; thread_id: number; agent_ref: string }>(`SELECT t.id,t.question,t.answer,t.status,t.thread_id,t.agent_ref
     FROM ask_turns t JOIN ask_threads h ON h.id=t.thread_id WHERE t.id=? AND h.user_id=?`, id, user.id) : undefined;
   if (!sourceRun && !askTurn) notFound();
   const nodes = listWorkflowNodes(kind, id);
   const candidates = sourceRun ? listKnowledgeCandidates(id) : [];
   return <div className="space-y-5">
     <PageHeader title={kind === "source" ? `${label("知识构建运行", "Knowledge run")} #${id}` : `${label("问答运行", "Answer run")} #${id}`} description={sourceRun ? `${sourceRun.processed_chunks}/${sourceRun.total_chunks} ${label("片段", "chunks")} · ${sourceRun.review_state === "awaiting" ? label("等待用户审核", "Awaiting review") : sourceRun.status}` : `${askTurn?.status} · ${askTurn?.question}`} actions={<Link href={kind === "ask" ? `/ask?thread=${askTurn?.thread_id}` : "/docs/sources"} className={buttonStyles({ size: "sm" })}>{label("返回", "Back")}</Link>} />
-    <SectionCard title={label("LangGraph 节点执行记录", "LangGraph node execution")} description={label("显示实际保存的输入范围、模型输出与工具结果；不显示模型内部推理。", "Shows recorded input scope, model output and tool results. Hidden model reasoning is not available.")}>
+    <SectionCard title={askTurn?.agent_ref ? label("Agent 执行记录", "Agent execution record") : label("LangGraph 节点执行记录", "LangGraph node execution")} description={label("显示实际保存的输入范围、模型输出与工具结果；不显示模型内部推理。", "Shows recorded input scope, model output and tool results. Hidden model reasoning is not available.")}>
       <ol className="space-y-3">{nodes.map(node => <li key={node.id} className="rounded-lg border border-border p-3 text-sm">
         <div className="flex justify-between gap-2"><strong>{node.node}</strong><time className="text-xs text-muted-foreground">{node.created_at}</time></div>
         <details className="mt-2"><summary className="cursor-pointer text-xs text-primary">{label("输入范围与工具结果", "Input scope and tool results")}</summary>

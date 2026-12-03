@@ -10,7 +10,7 @@ Its core workflow covers change impact analysis, effort estimation, approval, te
 
 Use `package.json` and the current code as the source of truth:
 
-- Node.js: `>=20.19`
+- Node.js: `>=22`
 - Package manager: pnpm
 - Next.js: `15.5.10`, App Router
 - React / React DOM: `19.3.1`
@@ -18,16 +18,18 @@ Use `package.json` and the current code as the source of truth:
 - Tailwind CSS: `4.3.4`
 - SQLite: accessed through `better-sqlite3` `12.4.1`
 - `@langchain/core` / LangGraph.js: current Agent workflows
+- `@openai/agents`: manually invoked Requirement Traceability Analyst on `/ask`
+- `yaml`: product Skill frontmatter parsing
 - Zod: data validation
 - ESLint: `9.x` with `eslint-config-next` `15.5.10`
 
 ## Target Project and Agent Architecture
 
-The complete target module layout is in [`docs/project-module-architecture.md`](docs/project-module-architecture.md). Existing `src/app` and `src/components` remain the Web/API entry; new `src/modules`, `src/agent`, and `src/platform` directories are scaffolding. Current implementation remains primarily under `src/lib`. The [Agent platform design](docs/agent-platform-architecture.md) describes the target SDK and later infrastructure stages; it is not a claim that new packages, Worker, PostgreSQL, or queue are installed.
+The complete target module layout is in [`docs/project-module-architecture.md`](docs/project-module-architecture.md). Existing `src/app` and `src/components` remain the Web/API entry. The first product Agent and a requirements read service now live under `src/agent` and `src/modules`; most runtime code remains under `src/lib`, and `src/platform` remains scaffolding. The [Agent platform design](docs/agent-platform-architecture.md) describes the target and later infrastructure stages. PostgreSQL, Worker, queue, and object storage are not installed.
 
 For new product Agents, follow [`docs/agent-development-contracts.md`](docs/agent-development-contracts.md). Keep Agent definitions, runtime configurations, shared Skills, shared Tools, and versioned registration separate. Definitions set maximum capabilities; configurations select subsets and cannot relax permissions or approvals. Product Skills under `src/agent/skills` are separate from developer-assistant instructions under `.agents/skills`. A Skill never grants Tool or Workspace permissions.
 
-`@openai/agents` is the target primary SDK for new roles, with Tool Calling, Agent-as-Tool, and handoff; it is not installed yet. Ordinary SDK Agents do not natively discover repository `SKILL.md` files, so do not claim that capability without a verified adapter. Existing LangGraph workflows continue to run and remain the choice for explicit complex flows. Domain modules own Task, Source, and other business facts; `agent/runtime` owns outward Agent Run state; SDK RunState and LangGraph checkpoints own only execution state; a future queue owns delivery attempts. Every Tool and Agent transfer must use a trusted execution context and server-side Workspace authorization and audit.
+`@openai/agents` runs the first read-only Requirement Traceability Analyst. Users invoke it with `@requirement-traceability REQ-001 ...` on `/ask`; `@BA` remains an alias. It reviews requirement links through one Workspace-scoped Tool and a trusted product Skill. Ordinary SDK Agents do not natively discover repository `SKILL.md` files; composition parses the approved Skill and loads only its Markdown body. The previous `agent.ba@1` and Skill version remain resolvable for stored Ask turns. Agent-as-Tool, handoff, SDK session resume, and write Tools remain future work. Ordinary Ask and Source workflows continue through LangGraph. Requirement facts belong to the business module; the Ask turn stores outward status and pinned asset references. Every Tool call must recheck the real actor, Workspace, and permission; existing Ask starts are audited.
 
 ## Common Commands
 

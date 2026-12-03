@@ -457,6 +457,8 @@ CREATE TABLE IF NOT EXISTS ask_turns (
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   thread_id INTEGER NOT NULL,
   question TEXT NOT NULL,
+  agent_ref TEXT NOT NULL DEFAULT '',
+  agent_manifest_json TEXT NOT NULL DEFAULT '{}',
   status TEXT NOT NULL CHECK (status IN ('pending','composing','completed','failed')),
   answer TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL DEFAULT '',

@@ -374,7 +374,8 @@ async function main() {
   globalThis.__pocWorkflowDb = legacyConnection;
   const migrated = db.getDb();
   check(migrated.prepare("SELECT COUNT(*) AS n FROM workspace_members").get().n >= 6, "Held pre-migration connection is reopened and membership is backfilled");
-  check(migrated.pragma("user_version", { simple: true }) === 6, "Workspace, source and agent schema version is recorded");
+  check(migrated.pragma("user_version", { simple: true }) === 7, "Workspace, source and agent schema version is recorded");
+  check(migrated.prepare("PRAGMA table_info(ask_turns)").all().some(column => column.name === "agent_manifest_json"), "Ask Agent manifest column is available after migration");
   console.log(`PASS: ${checks} checks against a disposable SQLite database.`);
 }
 

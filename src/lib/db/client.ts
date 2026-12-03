@@ -19,7 +19,7 @@ type GlobalDb = typeof globalThis & {
 };
 
 const globalDb = globalThis as GlobalDb;
-const DB_SCHEMA_VERSION = 6;
+const DB_SCHEMA_VERSION = 7;
 
 export function getDbPath(): string {
   const configured = process.env.DB_PATH;
@@ -36,6 +36,8 @@ export function openDatabase(): DB {
   db.pragma("busy_timeout = 5000");
   db.exec(SCHEMA_SQL);
   migrateSourceProcessingColumns(db);
+  addColumnIfMissing(db, "ask_turns", "agent_ref", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "ask_turns", "agent_manifest_json", "TEXT NOT NULL DEFAULT '{}'");
   migrateDocumentSlugConstraint(db);
   const auditColumns = db.prepare("PRAGMA table_info(audit_logs)").all() as { name: string }[];
   if (!auditColumns.some(column => column.name === "project_id")) {

@@ -1,6 +1,6 @@
 # TraceFlow
 
-项目级目标目录见 [模块架构](docs/project-module-architecture.md)，新增角色的字段与注册约定见 [Agent 开发契约](docs/agent-development-contracts.md)，SDK 与未来基础设施见 [Agent 平台目标架构](docs/agent-platform-architecture.md)。`src/modules`、`src/agent`、`src/platform` 目前只有目录骨架；以下运行说明仍描述当前 SQLite PoC。
+项目级目标目录见 [模块架构](docs/project-module-architecture.md)，新增角色的字段与注册约定见 [Agent 开发契约](docs/agent-development-contracts.md)，SDK 与未来基础设施见 [Agent 平台目标架构](docs/agent-platform-architecture.md)。首个需求追溯分析 Agent 和需求只读服务已进入 `src/agent`、`src/modules`；`src/platform` 仍只有目录骨架。以下运行说明描述当前 SQLite PoC。
 
 > Development Lifecycle Traceability Platform · 研发全链路追溯平台（PoC）
 
@@ -31,7 +31,7 @@ From a current Source detail page, **Build knowledge from this source** explicit
 
 To use a real model, configure `DEEPSEEK_API_KEY` or `OPENAI_API_KEY` in a local `.env.local` file, then restart Next.js. Optional `DEEPSEEK_BASE_URL` or `OPENAI_BASE_URL` selects a compatible endpoint. The selected Source text is sent to that endpoint only after clicking **Build knowledge from this source**; the page warns about this before starting. There is no model key in the repository. Graph checkpoints are stored in `data/agent-checkpoints.db`, separately from business rows in `data/app.db`; back up both databases and the original file root together. A model cannot prove its own claims; inspect linked originals before relying on published facts.
 
-`/ask` has a full-height conversation view. LangGraph `retrieve → validate_evidence → compose → persist` searches current saved source chunks, user-published semantic facts and project records, then records actual node outputs, the answer and fixed-version citation links. Conversations persist per user and Workspace. Missing or failed model access uses a labeled local evidence response. The question path does not reopen or reparse original files; it uses keyword matching rather than vector search. See [Agent capability chains](docs/agent-capability-chains.zh-CN.md) for the exact nodes and limits.
+`/ask` has a full-height conversation view. Ordinary questions use LangGraph `retrieve → validate_evidence → compose → persist` to search saved evidence and record fixed citations. Users can enter `@requirement-traceability REQ-001 ...` to run the read-only Requirement Traceability Analyst; `@BA` remains a compatibility alias. It reviews requirement links through OpenAI Agents SDK and a scoped Tool; without a model, it returns a labeled local review. Conversations persist per user and Workspace. The question path does not reopen or reparse original files. See [Agent capability chains](docs/agent-capability-chains.zh-CN.md) for the original graph and [Agent development contracts](docs/agent-development-contracts.md) for the product Agent conventions.
 
 The existing database is upgraded in place: seeded users gain SHOP membership, audit records gain Workspace ownership, and document slugs become unique within a Workspace. The isolated workflow verifier exercises Workspace switching, creation, data isolation, and cross-Workspace rejection. On 2026-11-27, live Chrome verification confirmed the CTF empty dashboard, duplicate-key feedback, and switching back to SHOP. Mobile interaction and production build remain unverified.
 

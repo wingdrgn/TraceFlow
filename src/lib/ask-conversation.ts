@@ -5,17 +5,21 @@ import { chatCompletion, isLlmConfigured } from "@/lib/llm";
 import { extractTerms, retrieveKnowledge, relevantSnippets } from "@/lib/retrieval";
 import type { Locale } from "@/lib/i18n";
 import { checkpointSaver, recordNode, workflowThread } from "@/lib/agent/workflow-runtime";
+import { agentMentions, validateRequirementTraceabilityManifest, validateRequirementTraceabilityRegistry } from "@/agent/registry";
+import { runRequirementTraceabilityReview } from "@/agent/runtime/requirement-traceability-review";
+import type { AgentManifest } from "@/agent/contracts/asset";
 
 export interface AskCitation { type: string; title: string; summary: string; url: string }
 export interface AskEvent { id: number; stage: string; detail: string; created_at: string }
 export interface AskTurn {
   id: number; thread_id: number; question: string;
+  agent_ref: string;
   status: "pending" | "composing" | "completed" | "failed";
   answer: string; mode: string; model: string | null; error: string;
   citations: AskCitation[]; events: AskEvent[]; created_at: string;
 }
 export interface AskThread { id: number; title: string; updated_at: string }
-type StoredTurn = Omit<AskTurn, "citations" | "events"> & { citations_json: string; context_json: string };
+type StoredTurn = Omit<AskTurn, "citations" | "events"> & { citations_json: string; context_json: string; agent_manifest_json: string };
 type Evidence = { citation: AskCitation; context: string; score: number; origin: "published_knowledge" | "source_chunk" | "project"; sourceId?: number; sourceVersionId?: number; processingRunId?: number };
 const AskState = Annotation.Root({ turnId: Annotation<number>(), userId: Annotation<number>(), locale: Annotation<Locale>(), evidence: Annotation<Evidence[]>(), answer: Annotation<string>(), mode: Annotation<string>(), model: Annotation<string | null>(), refresh: Annotation<boolean>() });
 
@@ -28,7 +32,7 @@ export function listAskThreads(userId: number): AskThread[] {
 }
 
 function toTurn(row: StoredTurn): AskTurn {
-  return { id: row.id, thread_id: row.thread_id, question: row.question, status: row.status,
+  return { id: row.id, thread_id: row.thread_id, question: row.question, agent_ref: row.agent_ref, status: row.status,
     answer: row.answer, mode: row.mode, model: row.model, error: row.error, created_at: row.created_at,
     citations: JSON.parse(row.citations_json) as AskCitation[],
     events: all<AskEvent>("SELECT id,stage,detail,created_at FROM ask_events WHERE turn_id=? ORDER BY id", row.id) };
@@ -51,15 +55,25 @@ function addEvent(turnId: number, stage: string, detail: string): void {
 export function startAskTurn(question: string, userId: number, threadId?: number): AskTurn {
   const cleaned = question.trim();
   if (!cleaned || cleaned.length > 2000) throw new Error("Provide a question between 1 and 2000 characters.");
+  const mention = /^@(\S+)/.exec(cleaned);
+  const selectedAgent = mention ? agentMentions[mention[1].toLowerCase() as keyof typeof agentMentions] : undefined;
+  if (mention && !selectedAgent) throw new Error("Unknown Agent mention.");
+  const baQuestion = mention ? cleaned.slice(mention[0].length).trim() : "";
+  const requirementKey = mention ? /\bREQ-\d+\b/i.exec(baQuestion)?.[0].toUpperCase() : undefined;
+  if (mention && !requirementKey) throw new Error("Use @requirement-traceability followed by a requirement key such as REQ-001.");
+  if (mention) validateRequirementTraceabilityRegistry();
   if (threadId && !ownedThread(threadId, userId)) throw new Error("Conversation not found.");
+  const manifest: AgentManifest | null = requirementKey && selectedAgent ? {
+    ...selectedAgent, requirementKey, workspaceId: currentWorkspaceId(), actorId: userId,
+  } : null;
   const now = new Date().toISOString();
   const id = tx(() => {
     const ownerThread = threadId ?? run("INSERT INTO ask_threads(project_id,user_id,title,created_at,updated_at) VALUES (?,?,?,?,?)",
       currentWorkspaceId(), userId, cleaned.slice(0, 80), now, now).lastInsertRowid;
-    const turnId = run("INSERT INTO ask_turns(project_id,thread_id,question,status,created_at) VALUES (?,?,?,'pending',?)",
-      currentWorkspaceId(), ownerThread, cleaned, now).lastInsertRowid;
+    const turnId = run("INSERT INTO ask_turns(project_id,thread_id,question,agent_ref,agent_manifest_json,status,created_at) VALUES (?,?,?,?,?,'pending',?)",
+      currentWorkspaceId(), ownerThread, cleaned, manifest?.agentRef ?? "", JSON.stringify(manifest ?? {}), now).lastInsertRowid;
     run("UPDATE ask_threads SET updated_at=? WHERE id=?", now, ownerThread);
-    addEvent(turnId, "queued", "Question accepted; waiting to search saved Workspace knowledge.");
+    addEvent(turnId, "queued", manifest ? "BA requirement review accepted." : "Question accepted; waiting to search saved Workspace knowledge.");
     return turnId;
   });
   return toTurn(ownedTurn(id, userId)!);
@@ -189,6 +203,7 @@ export async function stepAskTurn(turnId: number, userId: number, locale: Locale
   const turn = ownedTurn(turnId, userId);
   if (!turn) throw new Error("Question not found.");
   if (turn.status !== "pending" && turn.status !== "composing") return toTurn(turn);
+  if (turn.agent_ref) return stepRequirementTraceabilityTurn(turn, userId, locale);
   const saver = checkpointSaver();
   try {
     const graph = askGraph(saver);
@@ -198,6 +213,38 @@ export async function stepAskTurn(turnId: number, userId: number, locale: Locale
   } catch (error) { failTurn(turnId, error); }
   finally { saver.db.close(); }
   return toTurn(ownedTurn(turnId, userId)!);
+}
+
+async function stepRequirementTraceabilityTurn(turn: StoredTurn, userId: number, locale: Locale): Promise<AskTurn> {
+  const manifest = JSON.parse(turn.agent_manifest_json) as AgentManifest;
+  validateRequirementTraceabilityManifest(manifest);
+  if (turn.agent_ref !== manifest.agentRef || manifest.actorId !== userId || manifest.workspaceId !== currentWorkspaceId()) throw new Error("Agent Run manifest is invalid.");
+  if (turn.status === "composing") {
+    const started = get<{ created_at: string }>("SELECT created_at FROM ask_events WHERE turn_id=? AND stage='ba_started' ORDER BY id DESC LIMIT 1", turn.id);
+    if (started && Date.now() - Date.parse(started.created_at) < 60_000) return toTurn(ownedTurn(turn.id, userId)!);
+    run("UPDATE ask_turns SET status='pending' WHERE id=? AND status='composing'", turn.id);
+  }
+  const claimed = tx(() => {
+    const result = run("UPDATE ask_turns SET status='composing' WHERE id=? AND status='pending'", turn.id);
+    if (result.changes) addEvent(turn.id, "ba_started", "BA Agent started a read-only requirement review.");
+    return result.changes > 0;
+  });
+  if (!claimed) return toTurn(ownedTurn(turn.id, userId)!);
+  try {
+    const result = await runRequirementTraceabilityReview(manifest, turn.question.replace(/^@\S+\s*/, "").trim(), locale);
+    tx(() => {
+      const changed = run("UPDATE ask_turns SET status='completed',answer=?,mode=?,model=?,citations_json=?,finished_at=? WHERE id=? AND status='composing'",
+        result.answer, result.mode, result.model, JSON.stringify(result.citations), new Date().toISOString(), turn.id);
+      if (changed.changes) {
+        addEvent(turn.id, "ba_review", result.event);
+        addEvent(turn.id, "completed", "BA requirement review saved.");
+        recordNode("ask", turn.id, "ba_review", { agentRef: manifest.agentRef, requirementKey: manifest.requirementKey }, "", { mode: result.mode, citationCount: result.citations.length });
+      }
+    });
+  } catch (error) {
+    failTurn(turn.id, error);
+  }
+  return toTurn(ownedTurn(turn.id, userId)!);
 }
 
 function failTurn(turnId: number, error: unknown): void {
